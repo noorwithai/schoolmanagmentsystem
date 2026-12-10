@@ -26,7 +26,7 @@ export function CardContent({ className, ...p }: React.HTMLAttributes<HTMLDivEle
 }
 
 const field =
-  "w-full rounded-[10px] border border-[var(--hairline)] bg-surface px-3 text-sm text-text shadow-[inset_0_1px_2px_rgba(16,24,40,0.05)] placeholder:text-muted/70 transition-[border-color,box-shadow] focus:border-primary focus:outline-none focus:shadow-[0_0_0_4px_var(--ring)] disabled:opacity-60 aria-[invalid=true]:border-danger dark:bg-surface-2 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)]";
+  "ui-field w-full rounded-[10px] border border-[var(--hairline)] bg-surface px-3 text-sm text-text shadow-[inset_0_1px_2px_rgba(16,24,40,0.05)] placeholder:text-muted/70 transition-[border-color,box-shadow] focus:border-primary focus:outline-none focus:shadow-[0_0_0_4px_var(--ring)] disabled:opacity-60 aria-[invalid=true]:border-danger dark:bg-surface-2 dark:shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)]";
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   ({ className, ...p }, ref) => <input ref={ref} className={cn(field, "h-9", className)} {...p} />,
@@ -95,7 +95,7 @@ export function Badge({
 }: React.HTMLAttributes<HTMLSpanElement> & { tone?: keyof typeof badgeTones }) {
   return (
     <span
-      className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium", badgeTones[tone], className)}
+      className={cn("ui-badge inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium", badgeTones[tone], className)}
       {...p}
     />
   );
@@ -108,7 +108,7 @@ export function Skeleton({ className }: { className?: string }) {
 export function Empty({ icon, title, hint, action }: { icon?: React.ReactNode; title: string; hint?: string; action?: React.ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-      {icon && <div className="mb-1 text-muted [&_svg]:size-8">{icon}</div>}
+      {icon && <div className="empty-float mb-1 text-muted [&_svg]:size-8">{icon}</div>}
       <p className="font-medium">{title}</p>
       {hint && <p className="max-w-sm text-sm text-muted">{hint}</p>}
       {action && <div className="mt-2">{action}</div>}

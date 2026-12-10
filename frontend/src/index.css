@@ -381,6 +381,73 @@ body::before {
   100% { transform: none; }
 }
 
+/* ---- motion everywhere else: every element answers the pointer ---- */
+/* stat cards and any card icon: the tile wiggles and glows like the sidebar icons */
+.surface-3d .icon-tile { transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1), box-shadow 0.3s ease; }
+.surface-3d:hover .icon-tile {
+  transform: scale(1.08);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--tile) 20%, transparent), 0 8px 18px -6px color-mix(in oklab, var(--tile) 70%, transparent);
+}
+.surface-3d:hover .icon-tile svg { animation: nav-icon-wiggle 0.6s cubic-bezier(0.3, 1.4, 0.5, 1); }
+
+/* inputs: the border warms up under the pointer, and focus pulses a ring out once */
+.ui-field:hover:not(:focus):not(:disabled) { border-color: color-mix(in oklab, var(--primary) 45%, var(--hairline)); }
+.ui-field:focus { animation: field-pulse 0.5s ease-out; }
+@keyframes field-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 45%, transparent); }
+  100% { box-shadow: 0 0 0 4px var(--ring); }
+}
+
+/* badges pop in when they appear and bounce a little on hover */
+.ui-badge { animation: badge-in 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.ui-badge:hover { transform: scale(1.08) translateY(-1px); }
+@keyframes badge-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+
+/* menu items slide in on hover, and menus cascade their items when they open */
+[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"] {
+  transition: translate 0.22s cubic-bezier(0.3, 1.5, 0.5, 1), background-color 0.15s ease;
+}
+[role="menuitem"]:is(:hover, [data-highlighted]), [role="option"]:is(:hover, [data-highlighted], [aria-selected="true"]) { translate: 3px 0; }
+[dir="rtl"] [role="menuitem"]:is(:hover, [data-highlighted]), [dir="rtl"] [role="option"]:is(:hover, [data-highlighted], [aria-selected="true"]) { translate: -3px 0; }
+[role="menu"] > [role="menuitem"] { animation: row-in 0.25s ease-out backwards; }
+[role="menu"] > [role="menuitem"]:nth-child(2) { animation-delay: 30ms; }
+[role="menu"] > [role="menuitem"]:nth-child(3) { animation-delay: 60ms; }
+[role="menu"] > [role="menuitem"]:nth-child(4) { animation-delay: 90ms; }
+[role="menu"] > [role="menuitem"]:nth-child(n + 5) { animation-delay: 120ms; }
+
+/* tabs lift under the pointer */
+[role="tablist"] > [role="tab"] { transition: color 0.15s ease, translate 0.25s cubic-bezier(0.3, 1.5, 0.5, 1); }
+[role="tablist"] > [role="tab"]:not([data-state="active"]):hover { translate: 0 -1px; }
+
+/* checkboxes and radios pop when ticked */
+input[type="checkbox"], input[type="radio"] { transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1); }
+input[type="checkbox"]:hover, input[type="radio"]:hover { transform: scale(1.12); }
+input[type="checkbox"]:checked, input[type="radio"]:checked { animation: tick-pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes tick-pop { 0% { transform: scale(0.7); } 60% { transform: scale(1.2); } 100% { transform: scale(1); } }
+
+/* the account avatar grows and glows; the round header icons spin a little */
+button.icon-tile.rounded-full { transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1), box-shadow 0.3s ease; }
+button.icon-tile.rounded-full:hover {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--tile) 25%, transparent), 0 6px 16px -4px color-mix(in oklab, var(--tile) 70%, transparent);
+}
+header .btn-ghost:hover svg:not(.animate-spin) { animation: nav-icon-wiggle 0.6s cubic-bezier(0.3, 1.4, 0.5, 1); }
+
+/* text links draw their underline from the start */
+main a:not([class*="btn"]):not([class*="bg-"]):not(.row-link):not(.nav-item):not([role]) {
+  background-image: linear-gradient(currentColor, currentColor); background-repeat: no-repeat;
+  background-position: 0 100%; background-size: 0 1px; transition: background-size 0.3s ease;
+}
+[dir="rtl"] main a:not([class*="btn"]):not([class*="bg-"]):not(.row-link):not(.nav-item):not([role]) { background-position: 100% 100%; }
+main a:not([class*="btn"]):not([class*="bg-"]):not(.row-link):not(.nav-item):not([role]):hover { background-size: 100% 1px; }
+
+/* empty-state icons float gently */
+.empty-float { animation: float 3.2s ease-in-out infinite; }
+@keyframes float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
+
+/* toasts slide in with a small bounce */
+[data-sonner-toast][data-mounted="true"] { transition-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1) !important; }
+
 /* thin overlay-style scrollbars, like macOS / iOS */
 * { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--text) 18%, transparent) transparent; }
 
@@ -441,6 +508,11 @@ main tbody > tr:nth-child(n + 13) { --i: 12; }
   body::before { animation: none !important; }
   .nav-item:hover .icon-tile { transform: none; }
   .nav-item:hover .icon-tile svg, .nav-item:hover::after { animation: none !important; }
+  .surface-3d:hover .icon-tile svg, header .btn-ghost:hover svg, .empty-float, .ui-badge,
+  input[type="checkbox"]:checked, input[type="radio"]:checked, [role="menu"] > [role="menuitem"], .ui-field:focus { animation: none !important; }
+  .surface-3d:hover .icon-tile, .ui-badge:hover, button.icon-tile.rounded-full:hover,
+  input[type="checkbox"]:hover, input[type="radio"]:hover { transform: none; }
+  [role="menuitem"], [role="option"], [role="tablist"] > [role="tab"] { translate: none !important; }
   .btn-glass:hover, .btn-glass:not(.btn-ghost):hover { translate: none; }
   .btn-glass::before { display: none; }
   [data-glide]::after { display: none; }
