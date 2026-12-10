@@ -10,7 +10,8 @@ Life of a license, by days past its end date:
   30 days or fewer before the end   -> expiring  (works; a reminder is shown)
   up to GRACE_DAYS after the end    -> grace     (works; a red warning is shown)
   later                             -> expired   (sign-in and all data screens stop; the data is kept)
-The key lives in <data dir>/license.key. Checking only happens where settings.license_required is on,
+The key lives in <data dir>/license.key. A per-school installer drops its key in as
+<data dir>/license-bundled.key, which the program takes in when it starts (adopt_bundled). Checking only happens where settings.license_required is on,
 which the installed (packaged) program always turns on; development and tests run without a key.
 """
 from __future__ import annotations
@@ -159,6 +160,40 @@ def install(key: str) -> LicenseInfo:
     path.write_text("".join(key.split()) + "\n", encoding="utf-8")
     _cache.update(stamp=None, value=None)
     return info
+
+
+def bundled_path() -> Path:
+    return get_settings().data_dir / "license-bundled.key"
+
+
+def adopt_bundled() -> str | None:
+    """Take in a key that a per-school installer placed next to the data (license-bundled.key).
+
+    It replaces the installed key only when that one is missing or not usable, or when the new key runs
+    longer, so re-running an old installer never shortens a license that was renewed since. The file
+    is removed either way. Returns what happened, for the log, or None when there was nothing to do.
+    """
+    path = bundled_path()
+    if not path.exists():
+        return None
+    try:
+        key = path.read_text(encoding="utf-8")
+        path.unlink()
+        new = decode(key)
+    except (OSError, LicenseError) as e:
+        path.unlink(missing_ok=True)
+        return f"Bundled license key ignored: {e}"
+    cur = current()
+    if cur["state"] in USABLE:
+        old_end = date.max if cur.get("expires") is None else date.fromisoformat(cur["expires"])
+        new_end = date.max if new.expires is None else new.expires
+        if new_end <= old_end:
+            return f"Bundled license {new.id} not used: the installed license {cur.get('license_id')} runs as long or longer"
+    try:
+        install(key)
+    except LicenseError as e:
+        return f"Bundled license key ignored: {e}"
+    return f"Installed bundled license {new.id} for {new.school}"
 
 
 def campus_limit() -> int | None:

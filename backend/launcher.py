@@ -110,6 +110,12 @@ def serve() -> int:
     print(f"{datetime.now():%Y-%m-%d %H:%M:%S} starting {PRODUCT} {version}, data in {data}", flush=True)
     backup_before_upgrade(data, version)
 
+    from app.core import license as lic
+
+    note = lic.adopt_bundled()  # a per-school installer brings the school's key with it
+    if note:
+        print(f"{datetime.now():%Y-%m-%d %H:%M:%S} {note}", flush=True)
+
     from alembic import command
 
     from app.services.backup import alembic_config

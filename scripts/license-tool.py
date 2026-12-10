@@ -5,6 +5,8 @@
     python scripts/license-tool.py check SMS1.xxxx.yyyy
     python scripts/license-tool.py list
 
+To give a school an installer with its key already inside, use scripts/build-school-installer.ps1.
+
 The private key in license-vendor/private.key is what makes keys genuine. Keep it secret and keep a
 backup somewhere safe (a USB stick in a drawer, a password manager): anyone who has it can make
 keys, and if it is lost you cannot issue new keys for copies already installed. Every key issued is
@@ -101,6 +103,9 @@ def cmd_issue(a) -> None:
           f"{'lifetime' if not expires else 'valid until ' + expires.isoformat()}"
           f"{'' if not a.campuses else f', {a.campuses} campus(es)'}\n")
     print(key)
+    if a.key_file:
+        Path(a.key_file).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.key_file).write_text(key + "\n", encoding="utf-8")
 
 
 def cmd_check(a) -> None:
@@ -136,6 +141,7 @@ def main() -> None:
     i.add_argument("--campuses", type=int, default=0, help="max campuses (default: any)")
     i.add_argument("--id", help="license number (default: next L<year>-NNNN)")
     i.add_argument("--note", help="private note for your records, e.g. invoice number")
+    i.add_argument("--key-file", help="also save the key to this file (used by build-school-installer.ps1)")
     i.set_defaults(fn=cmd_issue)
     c = sub.add_parser("check", help="read and verify a key")
     c.add_argument("key")

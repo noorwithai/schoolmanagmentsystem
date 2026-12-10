@@ -17,19 +17,44 @@ The build needs PyInstaller (`backend\.venv\Scripts\pip install -r backend\requi
 Node, and Inno Setup 6. To use your own product name and publisher, edit the `#define` lines at the
 top of `installer/sms.iss`.
 
-## 2. Issue a license key for each school you sell to
+## 2. Make each school its own installer (recommended)
+
+One command issues the school's license key and builds an installer with that key inside:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-school-installer.ps1 -School "Al-Noor Grammar School" -Years 1 -Note "INV-104"
+```
+
+The output is `installer\output\SunlightSMS-Setup-<version>-Al-Noor-Grammar-School.exe`. Copy it to a
+USB stick and install it on the school's office PC. There is no key to type: it opens straight at the
+setup wizard with the school's name filled in.
+
+| Option | Meaning |
+|---|---|
+| `-Years 1` / `-Expires 2027-12-31` / `-Lifetime` | how long the license lasts |
+| `-Campuses 2` | most campuses the school may create (default: any number) |
+| `-Note "INV-104"` | for your records only, such as an invoice number |
+| `-KeyFile renewal.txt` | build with a key you already issued, instead of issuing a new one |
+
+Notes:
+- Each school's installer only takes about 15 seconds to build. The program files are built once per
+  version (the first run builds them if needed) and shared by every school.
+- Only give a school **its own** installer: it carries that school's license.
+- **Renewals**: build a new installer for the school with a later end date, or just send the
+  new key (see below). Re-running an older installer never shortens a license that was renewed since.
+- The plain `SunlightSMS-Setup-<version>.exe` from step 1 has no key inside. Use it for **updates**,
+  since it is the same for every school, or for installs where the school types the key in itself.
+
+### Issuing a key on its own
+
+For a renewal, or a school that installs the plain installer:
 
 ```powershell
 backend\.venv\Scripts\python.exe scripts\license-tool.py issue --school "Al-Noor Grammar School" --years 1 --note "INV-104"
 ```
 
-| Option | Meaning |
-|---|---|
-| `--years 1` / `--expires 2027-12-31` / `--lifetime` | how long the key works |
-| `--campuses 2` | most campuses the school may create (default: any number) |
-| `--note` | for your records only, such as an invoice number |
-
-Send the printed `SMS1.…` key to the school by WhatsApp or e-mail. Other commands:
+It takes the same options (`--years`, `--expires`, `--lifetime`, `--campuses`, `--note`). Send the
+printed `SMS1.…` key to the school by WhatsApp or e-mail. Other commands:
 - `license-tool.py list` shows every key you have issued (kept in `license-vendor/issued.csv`).
 - `license-tool.py check <key>` reads a key back.
 
@@ -42,15 +67,16 @@ Send the printed `SMS1.…` key to the school by WhatsApp or e-mail. Other comma
 
 ## 3. What happens at the school
 
-1. They run `SunlightSMS-Setup-<version>.exe` as administrator.
+1. You (or they) run the school's installer as administrator.
    - The installer asks for the port (8000 by default) and whether other PCs may connect. Saying
      yes opens that port in Windows Firewall for private and domain networks.
+   - The "Ready to install" page shows who the copy is licensed to.
    - The server is registered to start automatically with Windows, in the background, as a
      scheduled task called "Sunlight SMS Server". It restarts itself if it stops.
-2. **Activate this copy**: they paste the license key.
-3. The setup wizard opens, already filled in with the school name from the license, and they create
-   their administrator account.
-4. Other PCs open `http://<office-pc-name-or-IP>:8000`.
+2. The setup wizard opens, already filled in with the school name from the license, and they create
+   their administrator account. With the plain installer, they first see **Activate this copy**
+   and paste the key.
+3. Other PCs open `http://<office-pc-name-or-IP>:8000`.
 
 **Where the data is:** `C:\ProgramData\SunlightSMS`. It holds the database (`sms.db`), uploads,
 logs, `license.key` and `server.json` (the port setting).

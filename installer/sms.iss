@@ -16,6 +16,13 @@
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
+; Per-school builds (scripts/build-school-installer.ps1) also pass:
+;   /DLicenseFile=<key file>  the school's key, taken in by the program on its first start
+;   /DSchool=<name>           shown on the "Ready to install" page
+;   /DOutputSuffix=-<name>    added to the file name
+#ifndef OutputSuffix
+  #define OutputSuffix ""
+#endif
 
 [Setup]
 ; AppId identifies the product to Windows: keep it the same forever, so new versions upgrade in place.
@@ -32,7 +39,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputDir=output
-OutputBaseFilename=SunlightSMS-Setup-{#AppVersion}
+OutputBaseFilename=SunlightSMS-Setup-{#AppVersion}{#OutputSuffix}
 SetupIconFile=sms.ico
 UninstallDisplayIcon={app}\sms-server.exe
 UninstallDisplayName={#AppName}
@@ -57,6 +64,10 @@ Name: "firewall"; Description: "Let other computers on the school network use it
 
 [Files]
 Source: "..\build\pyinstaller\dist\sms-server\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+#ifdef LicenseFile
+; the program takes it in on start and deletes it (it never shortens a license renewed since)
+Source: "{#LicenseFile}"; DestDir: "{commonappdata}\SunlightSMS"; DestName: "license-bundled.key"; Flags: ignoreversion uninsneveruninstall
+#endif
 
 [Icons]
 Name: "{group}\{#ShortName}"; Filename: "{app}\sms-server.exe"; Parameters: "--open"; IconFilename: "{app}\sms-server.exe"; Comment: "Open {#AppName}"
@@ -129,6 +140,18 @@ begin
       Result := False;
     end;
   end;
+end;
+
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
+  MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
+begin
+  Result := '';
+#ifdef School
+  Result := 'Licensed to:' + NewLine + Space + '{#School}' + NewLine + NewLine;
+#endif
+  Result := Result + MemoDirInfo + NewLine + NewLine;
+  if MemoTasksInfo <> '' then Result := Result + MemoTasksInfo + NewLine + NewLine;
+  Result := Result + 'Network port:' + NewLine + Space + Trim(PortPage.Values[0]);
 end;
 
 procedure RunHidden(const Exe, Params: String);

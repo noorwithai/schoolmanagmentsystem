@@ -109,3 +109,52 @@ def test_built_in_public_key_is_the_vendors():
     from app.core.license_public_key import PUBLIC_KEY_HEX
 
     assert len(bytes.fromhex(PUBLIC_KEY_HEX)) == 32
+
+
+@pytest.fixture()
+def bundled(licensing, monkeypatch):
+    """The file a per-school installer drops beside the data."""
+    f = licensing / "license-bundled.key"
+    monkeypatch.setattr(lic, "bundled_path", lambda: f)
+    return f
+
+
+def _installed() -> str | None:
+    lic._cache.update(stamp=None, value=None)
+    return lic.current().get("license_id")
+
+
+def _key(id_: str, expires: date | None) -> str:
+    p = {"id": id_, "school": "Bundled School", "issued": date.today().isoformat()}
+    if expires:
+        p["expires"] = expires.isoformat()
+    return lic.encode(p, SECRET)
+
+
+def test_installer_key_is_taken_in_on_first_start(bundled):
+    assert lic.adopt_bundled() is None  # nothing bundled: nothing to do
+    bundled.write_text(_key("B-1", date.today() + timedelta(days=365)), encoding="utf-8")
+    assert "Installed bundled license B-1" in lic.adopt_bundled()
+    assert _installed() == "B-1" and not bundled.exists()
+
+
+def test_older_installer_never_shortens_a_renewed_license(bundled):
+    lic.install(_key("RENEWED", date.today() + timedelta(days=700)))
+    bundled.write_text(_key("OLD", date.today() + timedelta(days=200)), encoding="utf-8")
+    assert "not used" in lic.adopt_bundled()
+    assert _installed() == "RENEWED" and not bundled.exists()
+    # a longer one (a renewal sent as a new installer) does replace it
+    bundled.write_text(_key("LONGER", None), encoding="utf-8")
+    lic.adopt_bundled()
+    assert _installed() == "LONGER"
+
+
+def test_bad_or_expired_bundled_keys_are_ignored(bundled):
+    lic.install(_key("GOOD", date.today() + timedelta(days=100)))
+    bundled.write_text("SMS1.garbage.key", encoding="utf-8")
+    assert "ignored" in lic.adopt_bundled()
+    bundled.write_text(_key("ENDED", date.today() - timedelta(days=60)), encoding="utf-8")
+    lic._cache.update(stamp=None, value=None)
+    (licensing_dir := bundled.parent / "license.key").unlink()  # no usable key installed either
+    assert "ignored" in lic.adopt_bundled()
+    assert _installed() is None and not bundled.exists() and not licensing_dir.exists()
