@@ -10,6 +10,10 @@ Life of a license, by days past its end date:
   30 days or fewer before the end   -> expiring  (works; a reminder is shown)
   up to GRACE_DAYS after the end    -> grace     (works; a red warning is shown)
   later                             -> expired   (sign-in and all data screens stop; the data is kept)
+Trial keys carry a number of days instead of an end date ("trial_days"): each PC gets that many days
+from the day the program first saw the key there, with no grace period. That first day (and the latest
+day seen, so turning the clock back gains nothing) is kept in <data dir>/trial.json and, on installed
+copies, in the Windows registry, so deleting the data folder and reinstalling does not restart a trial.
 The key lives in <data dir>/license.key. A per-school installer drops its key in as
 <data dir>/license-bundled.key, which the program takes in when it starts (adopt_bundled). Checking only happens where settings.license_required is on,
 which the installed (packaged) program always turns on; development and tests run without a key.
@@ -18,8 +22,10 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
+import sys
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from app.core import ed25519
@@ -29,6 +35,10 @@ PREFIX = "SMS1"
 WARN_DAYS = 30
 GRACE_DAYS = 7
 USABLE = {"active", "expiring", "grace"}
+TRIAL_WARN_DAYS = 7
+REGISTRY_KEY = r"SOFTWARE\SunlightSMS\Trials"
+
+log = logging.getLogger("sms.license")
 
 
 class LicenseError(ValueError):
@@ -42,6 +52,7 @@ class LicenseInfo:
     expires: date | None  # None = lifetime
     campuses: int | None  # None = any number
     issued: date
+    trial_days: int | None = None  # a trial: this many days from the first start on each PC
 
 
 def _b64e(b: bytes) -> str:
@@ -88,16 +99,26 @@ def decode(key: str, public_key: bytes | None = None) -> LicenseInfo:
             expires=date.fromisoformat(p["expires"]) if p.get("expires") else None,
             campuses=int(p["campuses"]) if p.get("campuses") else None,
             issued=date.fromisoformat(p["issued"]),
+            trial_days=int(p["trial_days"]) if p.get("trial_days") else None,
         )
     except Exception:
         raise LicenseError("The license key could not be read.") from None
 
 
-def state_of(info: LicenseInfo, today: date | None = None) -> tuple[str, int | None]:
-    """(state, days until the end date; negative once past it)."""
+def state_of(info: LicenseInfo, today: date | None = None, trial_start: date | None = None) -> tuple[str, int | None]:
+    """(state, days until the end date; negative once past it).
+
+    A trial counts from `trial_start` (default: today, i.e. a trial not started yet) and has no grace.
+    """
+    today = today or date.today()
+    if info.trial_days:
+        days = ((trial_start or today) + timedelta(days=info.trial_days) - today).days
+        if days <= 0:
+            return "expired", days
+        return ("expiring" if days <= TRIAL_WARN_DAYS else "active"), days
     if info.expires is None:
         return "active", None
-    days = (info.expires - (today or date.today())).days
+    days = (info.expires - today).days
     if days < -GRACE_DAYS:
         return "expired", days
     if days < 0:
@@ -112,6 +133,89 @@ def key_path() -> Path:
 
 
 _cache: dict = {"stamp": None, "value": None}
+
+
+# ---------------------------------------------------------------- trial start records
+def _trial_file() -> Path:
+    return key_path().parent / "trial.json"
+
+
+def _use_registry() -> bool:
+    # only the installed program (runs as SYSTEM, may write HKLM); never development or tests
+    return sys.platform == "win32" and get_settings().environment == "production"
+
+
+def _read_marks(license_id: str) -> list[dict]:
+    marks = []
+    try:
+        mark = json.loads(_trial_file().read_text(encoding="utf-8")).get(license_id)
+        if mark:
+            marks.append(mark)
+    except (OSError, ValueError):
+        pass
+    if _use_registry():
+        try:
+            import winreg
+
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, REGISTRY_KEY) as k:
+                marks.append(json.loads(winreg.QueryValueEx(k, license_id)[0]))
+        except (OSError, ValueError):
+            pass
+    return marks
+
+
+def _write_marks(license_id: str, mark: dict) -> None:
+    f = _trial_file()
+    try:
+        data = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    except (OSError, ValueError):
+        data = {}
+    data[license_id] = mark
+    try:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    except OSError:
+        log.warning("Could not record the trial start in %s", f)
+    if _use_registry():
+        try:
+            import winreg
+
+            with winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, REGISTRY_KEY, 0, winreg.KEY_SET_VALUE) as k:
+                winreg.SetValueEx(k, license_id, 0, winreg.REG_SZ, json.dumps(mark))
+        except OSError:
+            log.warning("Could not record the trial start in the registry")
+
+
+def trial_dates(license_id: str, today: date | None = None, record: bool = True) -> tuple[date, date]:
+    """(first day, effective today) of a trial on this PC; records them unless record=False.
+
+    The earliest start and the latest day seen win across the file and the registry, so neither
+    deleting one of them nor turning the clock back extends a trial.
+    """
+    today = today or date.today()
+    marks = _read_marks(license_id)
+    starts, seen = [], [today]
+    for m in marks:
+        try:
+            starts.append(date.fromisoformat(m["start"]))
+            seen.append(date.fromisoformat(m["seen"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+    start, latest = min(starts) if starts else today, max(seen)
+    if record and (len(marks) == 0 or any(m.get("start") != start.isoformat() or m.get("seen") != latest.isoformat()
+                                         for m in marks) or (_use_registry() and len(marks) < 2)):
+        _write_marks(license_id, {"start": start.isoformat(), "seen": latest.isoformat()})
+    return start, latest
+
+
+def _state(info: LicenseInfo, today: date | None, record: bool = True) -> tuple[str, int | None, date | None]:
+    """state_of for a key installed here: trials count from their recorded start. Also returns the end."""
+    if info.trial_days:
+        start, eff = trial_dates(info.id, today, record=record)
+        state, days = state_of(info, eff, start)
+        return state, days, start + timedelta(days=info.trial_days)
+    state, days = state_of(info, today)
+    return state, days, info.expires
 
 
 def current(today: date | None = None) -> dict:
@@ -132,15 +236,17 @@ def current(today: date | None = None) -> dict:
         except LicenseError as e:
             value = {"state": "invalid", "message": str(e)}
         else:
-            state, days = state_of(info, today)
+            state, days, end = _state(info, today)
             value = {
                 "state": state,
                 "license_id": info.id,
                 "school": info.school,
-                "expires": info.expires.isoformat() if info.expires else None,
+                "expires": end.isoformat() if end else None,
                 "days_left": days,
                 "campuses": info.campuses,
-                "grace_days": GRACE_DAYS,
+                "grace_days": 0 if info.trial_days else GRACE_DAYS,
+                "trial": bool(info.trial_days),
+                "trial_days": info.trial_days,
             }
     _cache.update(stamp=stamp, value=value)
     return value
@@ -152,9 +258,14 @@ def usable(today: date | None = None) -> bool:
 
 def install(key: str) -> LicenseInfo:
     info = decode(key)
-    state, _ = state_of(info)
+    state, _, end = _state(info, None, record=False)
     if state == "expired":
+        if info.trial_days:
+            raise LicenseError(f"The trial on this computer ended on {end:%d %b %Y}. "
+                               "Ask your supplier for a license key.")
         raise LicenseError(f"This license ended on {info.expires:%d %b %Y}. Ask your supplier for a renewal key.")
+    if info.trial_days:
+        trial_dates(info.id)  # the trial starts now on this PC (or keeps its earlier start)
     path = key_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join(key.split()) + "\n", encoding="utf-8")
@@ -186,7 +297,8 @@ def adopt_bundled() -> str | None:
     cur = current()
     if cur["state"] in USABLE:
         old_end = date.max if cur.get("expires") is None else date.fromisoformat(cur["expires"])
-        new_end = date.max if new.expires is None else new.expires
+        _, _, end = _state(new, None, record=False)
+        new_end = date.max if end is None else end
         if new_end <= old_end:
             return f"Bundled license {new.id} not used: the installed license {cur.get('license_id')} runs as long or longer"
     try:

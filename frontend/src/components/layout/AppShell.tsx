@@ -165,6 +165,23 @@ function Notifications() {
 /** Reminder while a license nears its end, and a warning during the grace days after it. */
 function LicenseBanner({ canRenew }: { canRenew: boolean }) {
   const { data } = useLicense();
+  if (data?.required && data.trial && data.days_left != null && data.state !== "expired") {
+    const d = data.days_left;
+    return (
+      <div role="status" className="no-print flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-sky-500/30 bg-sky-500/12 px-4 py-2 text-sm text-sky-800 sm:px-7 dark:text-sky-300">
+        <KeyRound className="size-4 shrink-0" />
+        <span>
+          Trial version: {d === 1 ? "last day today" : `${d} days left`}. Everything you enter is kept when you buy a license.{" "}
+          {canRenew ? "" : "Please tell the administrator."}
+        </span>
+        {canRenew && (
+          <Link to="/license" className="ms-auto font-semibold underline-offset-4 hover:underline">
+            Enter license key
+          </Link>
+        )}
+      </div>
+    );
+  }
   if (!data?.required || (data.state !== "expiring" && data.state !== "grace") || data.days_left == null) return null;
   const grace = data.state === "grace";
   const stopIn = (data.grace_days ?? 7) + data.days_left;

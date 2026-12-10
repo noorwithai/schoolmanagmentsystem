@@ -13,7 +13,8 @@ export default function SetupPage() {
   const year = new Date().getMonth() >= 3 ? new Date().getFullYear() : new Date().getFullYear() - 1;
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
-  const licensed = useLicense().data?.school; // installed copies: start from the name on the license
+  const lic = useLicense().data;
+  const licensed = lic?.trial ? undefined : lic?.school; // installed copies: start from the name on the license
   const [f, setF] = useState({
     school_name: licensed ?? "",
     campus_name: "Main Campus",

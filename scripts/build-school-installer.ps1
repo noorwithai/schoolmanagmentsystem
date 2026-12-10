@@ -4,6 +4,8 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\build-school-installer.ps1 -School "Al-Noor Grammar School"
 #   ... -School "City School" -Years 2 -Campuses 2 -Note "invoice 114"
 #   ... -School "City School" -Lifetime
+#   ... -School "City School" -Months 1
+#   ... -TrialDays 30                       (a trial for anyone: 30 days from installation on each PC)
 #   ... -School "City School" -Expires 2027-12-31
 #   ... -KeyFile C:\keys\renewal.txt        (use a key you already issued instead of a new one)
 #
@@ -14,6 +16,8 @@
 param(
     [string]$School,
     [int]$Years = 1,
+    [int]$Months,
+    [int]$TrialDays,
     [string]$Expires,
     [switch]$Lifetime,
     [int]$Campuses = 0,
@@ -24,7 +28,9 @@ param(
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $py = Join-Path $root "backend\.venv\Scripts\python.exe"
-if (-not $School -and -not $KeyFile) { throw 'Give the school: -School "School name" (or -KeyFile with a key you issued before)' }
+if (-not $School -and -not $KeyFile -and -not $TrialDays) {
+    throw 'Give the school: -School "School name" (or -TrialDays 30 for a trial, or -KeyFile with a key you issued before)'
+}
 $iscc = @(
     "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
     "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
@@ -38,10 +44,22 @@ Push-Location (Join-Path $root "backend")
 $version = (& $py -c "from app.core.config import Settings; print(Settings().app_version)").Trim()
 Pop-Location
 
-# 1. Program files: reuse the last build when it is this version (and signed, if signing is set up).
+# 1. Program files: reuse the last build when it is this version, no source file changed since, and it is
+#    signed if signing is set up.
 $exe = Join-Path $root "build\pyinstaller\dist\sms-server\sms-server.exe"
 $current = (Test-Path $exe) -and ((Get-Item $exe).VersionInfo.ProductVersion.Trim() -eq $version) -and
            (-not $sign -or (Get-AuthenticodeSignature $exe).SignerCertificate)
+if ($current) {
+    $built = (Get-Item $exe).LastWriteTime
+    $sources = @(Get-ChildItem (Join-Path $root "backend\app"), (Join-Path $root "backend\alembic"), (Join-Path $root "frontend\src"), (Join-Path $root "frontend\public") -Recurse -File |
+        Where-Object { $_.FullName -notlike "*\__pycache__\*" }) +
+        @(Get-Item (Join-Path $root "backend\launcher.py"), (Join-Path $root "frontend\index.html"), (Join-Path $root "installer\sms-server.spec"))
+    $changed = $sources | Where-Object { $_.LastWriteTime -gt $built } | Select-Object -First 1
+    if ($changed) {
+        Write-Host "Source changed since the last build ($($changed.Name)): rebuilding the program files" -ForegroundColor Yellow
+        $current = $false
+    }
+}
 if ($Rebuild -or -not $current) {
     Write-Host "Building the program files for $version first (a few minutes)" -ForegroundColor Cyan
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "build-installer.ps1")
@@ -58,8 +76,13 @@ if ($KeyFile) {
     $key = $m.Value
 } else {
     $tmp = Join-Path $keys "new.key"
-    $toolArgs = @("issue", "--school", $School, "--key-file", $tmp)
-    if ($Lifetime) { $toolArgs += "--lifetime" } elseif ($Expires) { $toolArgs += @("--expires", $Expires) } else { $toolArgs += @("--years", $Years) }
+    $toolArgs = @("issue", "--key-file", $tmp)
+    if ($School) { $toolArgs += @("--school", $School) }
+    if ($TrialDays) { $toolArgs += @("--trial-days", $TrialDays) }
+    elseif ($Lifetime) { $toolArgs += "--lifetime" }
+    elseif ($Months) { $toolArgs += @("--months", $Months) }
+    elseif ($Expires) { $toolArgs += @("--expires", $Expires) }
+    else { $toolArgs += @("--years", $Years) }
     if ($Campuses) { $toolArgs += @("--campuses", $Campuses) }
     if ($Note) { $toolArgs += @("--note", $Note) }
     & $py (Join-Path $PSScriptRoot "license-tool.py") @toolArgs
@@ -81,17 +104,19 @@ except lic.LicenseError as e:
 state, _ = lic.state_of(i)
 if state == 'expired':
     sys.exit(f'KEY REJECTED: it ended on {i.expires}')
-print(i.id); print(i.school); print(i.expires or 'lifetime'); print(i.campuses or 'any')
+print(i.id); print(i.school)
+print(f'{i.trial_days} days from installation (trial)' if i.trial_days else (f'until {i.expires}' if i.expires else 'lifetime'))
+print(i.campuses or 'any'); print(i.trial_days or '')
 "@
 $code = $LASTEXITCODE
 Remove-Item Env:\SMS_LICENSE_KEY_TO_CHECK
 if ($code) { throw "This key cannot be used: $info" }
-$id, $schoolName, $until, $campusCount = $info
+$id, $schoolName, $until, $campusCount, $trial = $info
 $keyPath = Join-Path $keys "$id.key"
 [System.IO.File]::WriteAllText($keyPath, $key + "`r`n")
 
 # 3. The installer, with the key inside.
-$slug = (($schoolName -replace "[^A-Za-z0-9]+", "-").Trim("-"))
+$slug = if ($trial) { "Trial-$trial-days" } else { (($schoolName -replace "[^A-Za-z0-9]+", "-").Trim("-")) }
 if ($slug.Length -gt 40) { $slug = $slug.Substring(0, 40).Trim("-") }
 if (-not $slug) { $slug = $id }
 $shown = ($schoolName -replace '"', "") -replace "'", "''"  # for a Pascal string in sms.iss
@@ -104,6 +129,7 @@ $out = Get-Item (Join-Path $root "installer\output\SunlightSMS-Setup-$version-$s
 if ($sign) { Assert-Signed $out.FullName }
 Write-Host ""
 Write-Host "Installer for $schoolName" -ForegroundColor Green
-Write-Host "  License $id, valid until $until, campuses: $campusCount"
+Write-Host "  License $id, $until, campuses: $campusCount"
+if ($trial) { Write-Host "  A trial: give it to anyone. Each PC gets $trial days from its first start, then it stops." }
 Write-Host ("  {0} ({1:N1} MB)" -f $out.FullName, ($out.Length / 1MB))
 if (-not $sign) { Write-Host "  Not signed: Windows will warn when the school runs it (see SELLING.md)." -ForegroundColor Yellow }

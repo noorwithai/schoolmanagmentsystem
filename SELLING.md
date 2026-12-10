@@ -31,19 +31,42 @@ setup wizard with the school's name filled in.
 
 | Option | Meaning |
 |---|---|
-| `-Years 1` / `-Expires 2027-12-31` / `-Lifetime` | how long the license lasts |
+| `-Years 1` / `-Months 1` / `-Expires 2027-12-31` / `-Lifetime` | how long the license lasts |
 | `-Campuses 2` | most campuses the school may create (default: any number) |
 | `-Note "INV-104"` | for your records only, such as an invoice number |
 | `-KeyFile renewal.txt` | build with a key you already issued, instead of issuing a new one |
 
 Notes:
-- Each school's installer only takes about 15 seconds to build. The program files are built once per
-  version (the first run builds them if needed) and shared by every school.
+- Each school's installer only takes about 15 seconds to build. The program files are built once and
+  shared by every school; the script rebuilds them by itself when the version or any source file
+  changed.
 - Only give a school **its own** installer: it carries that school's license.
 - **Renewals**: build a new installer for the school with a later end date, or just send the
   new key (see below). Re-running an older installer never shortens a license that was renewed since.
 - The plain `SunlightSMS-Setup-<version>.exe` from step 1 has no key inside. Use it for **updates**,
   since it is the same for every school, or for installs where the school types the key in itself.
+
+### A trial installer for anyone
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-school-installer.ps1 -TrialDays 30
+```
+
+The output is `installer\output\SunlightSMS-Setup-<version>-Trial-30-days.exe`. Give the same file to
+any school that wants to try the system:
+- Each PC gets **30 days from the day it is installed**, so it doesn't matter when you hand it over.
+- The setup wizard starts with an empty school name.
+- A blue bar shows "Trial version: N days left". On day 31 it stops at **Trial ended**, with no grace
+  days.
+- Everything entered during the trial is kept. When the school buys, send them a normal key with
+  `license-tool.py issue --school "…"` and they enter it on the Trial ended screen, or under
+  **License** before then. The system carries on with all their data.
+- The start date is kept in the data folder and in the Windows registry. Uninstalling, deleting the
+  data folder, reinstalling or setting the PC's clock back does not restart the trial.
+- Limit: someone who knows to clean the registry as well, or reinstalls Windows, gets a new trial.
+  Every trial that works offline has this weakness.
+- Trial keys are numbered `T<year>-NNNN` in your log. Make a new trial key (a new installer) whenever
+  you like; one key can serve every school.
 
 ### Issuing a key on its own
 
@@ -53,7 +76,7 @@ For a renewal, or a school that installs the plain installer:
 backend\.venv\Scripts\python.exe scripts\license-tool.py issue --school "Al-Noor Grammar School" --years 1 --note "INV-104"
 ```
 
-It takes the same options (`--years`, `--expires`, `--lifetime`, `--campuses`, `--note`). Send the
+It takes the same options (`--years`, `--months`, `--expires`, `--lifetime`, `--trial-days`, `--campuses`, `--note`). Send the
 printed `SMS1.…` key to the school by WhatsApp or e-mail. Other commands:
 - `license-tool.py list` shows every key you have issued (kept in `license-vendor/issued.csv`).
 - `license-tool.py check <key>` reads a key back.

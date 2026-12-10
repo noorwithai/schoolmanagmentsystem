@@ -158,3 +158,60 @@ def test_bad_or_expired_bundled_keys_are_ignored(bundled):
     (licensing_dir := bundled.parent / "license.key").unlink()  # no usable key installed either
     assert "ignored" in lic.adopt_bundled()
     assert _installed() is None and not bundled.exists() and not licensing_dir.exists()
+
+
+def _trial_key(days: int = 30, id_: str = "T-1") -> str:
+    return lic.encode({"id": id_, "school": "Trial version", "issued": date.today().isoformat(),
+                       "trial_days": days}, SECRET)
+
+
+def _status(today: date) -> dict:
+    lic._cache.update(stamp=None, value=None)
+    return lic.current(today)
+
+
+def test_trial_counts_from_first_start_and_has_no_grace(licensing):
+    start = date.today()
+    lic.install(_trial_key(30))
+    s = _status(start)
+    assert (s["state"], s["days_left"], s["trial"], s["grace_days"]) == ("active", 30, True, 0)
+    assert s["expires"] == (start + timedelta(days=30)).isoformat()
+    assert _status(start + timedelta(days=25))["state"] == "expiring"
+    last = _status(start + timedelta(days=29))
+    assert (last["state"], last["days_left"]) == ("expiring", 1)  # the 30th day still works
+    assert _status(start + timedelta(days=30))["state"] == "expired"  # then it stops: no grace
+    assert not lic.usable(start + timedelta(days=30))
+
+
+def test_trial_cannot_be_restarted_by_reinstalling_or_clock(licensing):
+    start = date.today()
+    lic.install(_trial_key(30))
+    _status(start + timedelta(days=31))  # seen on day 31: the trial is over
+    # turning the clock back to the first day does not bring it back
+    assert _status(start)["state"] == "expired"
+    # the license file deleted and the same trial key entered again: still over
+    lic.key_path().unlink()
+    with pytest.raises(lic.LicenseError, match="trial on this computer ended"):
+        lic.install(_trial_key(30))
+    # a real license key works at any time
+    lic.install(make_key(date.today() + timedelta(days=365), school="Bought School"))
+    s = _status(date.today())
+    assert s["state"] == "active" and not s["trial"] and s["school"] == "Bought School"
+
+
+def test_trial_installer_does_not_override_a_bought_license(bundled):
+    lic.install(make_key(date.today() + timedelta(days=365)))
+    bundled.write_text(_trial_key(30), encoding="utf-8")
+    assert "not used" in lic.adopt_bundled()
+    assert not _status(date.today())["trial"]
+
+
+def test_trial_from_installer_starts_on_first_start(bundled):
+    bundled.write_text(_trial_key(14, "T-9"), encoding="utf-8")
+    assert "Installed bundled license T-9" in lic.adopt_bundled()
+    s = _status(date.today())
+    assert s["trial"] and s["days_left"] == 14
+    # the same trial installer run again later keeps the original start
+    bundled.write_text(_trial_key(14, "T-9"), encoding="utf-8")
+    lic.adopt_bundled()
+    assert _status(date.today() + timedelta(days=10))["days_left"] == 4

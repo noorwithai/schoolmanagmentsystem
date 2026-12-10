@@ -16,6 +16,8 @@ export type LicenseStatus = {
   days_left?: number | null;
   campuses?: number | null;
   grace_days?: number;
+  trial?: boolean;
+  trial_days?: number | null;
   message?: string;
 };
 
@@ -80,6 +82,7 @@ function KeyForm({ onDone, cta }: { onDone?: () => void; cta: string }) {
 export function ActivateGate({ status }: { status: LicenseStatus }) {
   const tilt = useTilt<HTMLDivElement>();
   const ended = status.state === "expired";
+  const trialEnded = ended && status.trial;
   return (
     <div className="grid min-h-full place-items-center p-6">
       <div {...tilt} className="surface-3d tilt animate-pop relative w-full max-w-md space-y-5 p-7 shadow-[var(--edge),var(--shadow-3)]">
@@ -87,16 +90,18 @@ export function ActivateGate({ status }: { status: LicenseStatus }) {
           {ended ? <ShieldAlert className="size-5" /> : <KeyRound className="size-5" />}
         </div>
         <div>
-          <h1 className="text-[28px] font-bold tracking-tight">{ended ? "License ended" : "Activate this copy"}</h1>
+          <h1 className="text-[28px] font-bold tracking-tight">{trialEnded ? "Trial ended" : ended ? "License ended" : "Activate this copy"}</h1>
           <p className="mt-1 text-sm text-muted">
-            {ended
+            {trialEnded
+              ? `The ${status.trial_days}-day trial on this computer ended on ${fmt(status.expires)}. Everything entered during the trial is kept: enter a license key from your supplier to continue with it.`
+              : ended
               ? `The license for ${status.school} ended on ${fmt(status.expires)}. Your school's data is safe; enter a renewal key from your supplier to continue.`
               : status.state === "invalid"
                 ? "The saved license key is not valid. Enter the key you received from your supplier."
                 : "Enter the license key you received from your supplier. You only need to do this once."}
           </p>
         </div>
-        <KeyForm cta={ended ? "Renew" : "Activate"} />
+        <KeyForm cta={trialEnded ? "Activate" : ended ? "Renew" : "Activate"} />
       </div>
     </div>
   );
@@ -122,16 +127,16 @@ export default function LicensePage() {
                 <BadgeCheck className="size-6" />
               </div>
               <div className="min-w-0">
-                <p className="text-lg font-semibold">{data.school ?? "Not licensed"}</p>
+                <p className="text-lg font-semibold">{data.trial ? `Trial version (${data.trial_days} days)` : data.school ?? "Not licensed"}</p>
                 <p className="text-sm text-muted">License {data.license_id}</p>
               </div>
               <Badge tone={tone} className="ms-auto capitalize">
-                {data.state === "grace" ? "ended — grace period" : data.state}
+                {data.trial ? "trial" : data.state === "grace" ? "ended — grace period" : data.state}
               </Badge>
             </div>
             <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
               <div>
-                <dt className="text-muted">Valid until</dt>
+                <dt className="text-muted">{data.trial ? "Trial ends" : "Valid until"}</dt>
                 <dd className="font-medium">{fmt(data.expires)}</dd>
               </div>
               <div>
@@ -148,7 +153,7 @@ export default function LicensePage() {
                 <KeyForm cta="Save new key" onDone={() => setRenewing(false)} />
               ) : (
                 <Button variant="outline" onClick={() => setRenewing(true)}>
-                  <KeyRound /> Enter a renewal key
+                  <KeyRound /> {data.trial ? "Enter a license key" : "Enter a renewal key"}
                 </Button>
               ))}
           </div>
