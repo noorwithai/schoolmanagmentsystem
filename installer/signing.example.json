@@ -1,0 +1,13 @@
+{
+  "method": "certificate",
+  "thumbprint": "PUT-THE-CERTIFICATE-THUMBPRINT-HERE",
+  "timestamp_url": "http://timestamp.digicert.com",
+  "description": "Sunlight School Management System",
+
+  "trusted_signing": {
+    "endpoint": "https://eus.codesigning.azure.net",
+    "account": "your-signing-account",
+    "profile": "your-certificate-profile",
+    "dlib": "C:\\tools\\trusted-signing\\bin\\x64\\Azure.CodeSigning.Dlib.dll"
+  }
+}

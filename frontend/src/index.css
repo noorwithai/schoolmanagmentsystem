@@ -1,0 +1,443 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens. Accent palettes are switchable from Settings (data-accent). */
+:root {
+  --background: #f2f2f7; /* iOS grouped background */
+  --surface: #ffffff;
+  --surface-2: #f2f3f6;
+  --border: #e4e4ea;
+  --text: #0b0d12;
+  --muted: #6b7180;
+  --primary: #0f766e;
+  --primary-hover: #115e59;
+  --primary-soft: #e6f4f2;
+  --primary-fg: #ffffff;
+  --danger: #dc2626;
+  --warning: #d97706;
+  --success: #16a34a;
+  --ring: color-mix(in oklab, var(--primary) 45%, transparent);
+  /* two-series charts (income vs expenditure); validated for CVD separation in both modes */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  /* depth: layered shadows plus a light top edge, so surfaces read as lifted off the page */
+  --edge: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --shadow-1: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 1px rgba(16, 24, 40, 0.03);
+  --shadow-2: 0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 10px -2px rgba(16, 24, 40, 0.06), 0 12px 24px -8px rgba(16, 24, 40, 0.08);
+  --shadow-3: 0 2px 4px rgba(16, 24, 40, 0.05), 0 12px 24px -6px rgba(16, 24, 40, 0.12), 0 32px 64px -16px rgba(16, 24, 40, 0.18);
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.6);
+  --hairline: rgba(15, 23, 42, 0.08);
+}
+:root[data-accent="indigo"] { --primary: #4f46e5; --primary-hover: #4338ca; --primary-soft: #eef0ff; }
+:root[data-accent="blue"] { --primary: #2563eb; --primary-hover: #1d4ed8; --primary-soft: #eaf1ff; }
+:root[data-accent="emerald"] { --primary: #059669; --primary-hover: #047857; --primary-soft: #e7f7f0; }
+:root[data-accent="rose"] { --primary: #e11d48; --primary-hover: #be123c; --primary-soft: #fdecef; }
+:root[data-accent="amber"] { --primary: #b45309; --primary-hover: #92400e; --primary-soft: #fdf3e2; }
+
+/* `:root.dark` outranks `:root[data-accent=…]`, so dark values (e.g. primary-soft) win over the accent's light ones */
+:root.dark {
+  --background: #07080b;
+  --surface: #16171c;
+  --surface-2: #1f2027;
+  --border: #2c2d36;
+  --text: #f2f3f7;
+  --muted: #9a9fad;
+  --primary-soft: color-mix(in oklab, var(--primary) 24%, #16171c);
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --edge: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 20px -6px rgba(0, 0, 0, 0.55);
+  --shadow-3: 0 2px 6px rgba(0, 0, 0, 0.5), 0 24px 56px -12px rgba(0, 0, 0, 0.7);
+  --glass: rgba(22, 23, 28, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.07);
+  --hairline: rgba(255, 255, 255, 0.07);
+}
+
+/* In dark mode the accent is too dark to read as text on the dark surfaces and the
+   primary-soft tint, so primary-coloured text is lifted toward white (about 7:1). */
+.dark .text-primary { color: color-mix(in oklab, var(--primary) 55%, white); }
+
+@theme inline {
+  --color-bg: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-fg: var(--primary-fg);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;  --font-urdu: "Jameel Noori Nastaleeq", "Noto Nastaliq Urdu", "Urdu Typesetting", "Segoe UI", sans-serif;
+}
+
+html, body, #root { height: 100%; }
+body {
+  background: var(--background);
+  color: var(--text);
+  font-family: var(--font-sans);
+  letter-spacing: -0.006em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Colour fields behind the whole app, for the glass surfaces to blur. One fixed layer: it never
+   repaints on scroll, and drifts very slowly (stopped for reduced-motion users by the rule below). */
+body::before {
+  content: ""; position: fixed; inset: -15%; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(38% 34% at 82% 8%, color-mix(in oklab, var(--primary) var(--blob-a), transparent), transparent 70%),
+    radial-gradient(34% 32% at 8% 78%, color-mix(in oklab, #0a84ff var(--blob-b), transparent), transparent 70%),
+    radial-gradient(30% 28% at 58% 62%, color-mix(in oklab, #ff6482 var(--blob-c), transparent), transparent 70%),
+    radial-gradient(26% 24% at 30% 18%, color-mix(in oklab, #34c759 var(--blob-c), transparent), transparent 70%);
+  filter: blur(48px) saturate(120%);
+  animation: drift 40s ease-in-out infinite alternate;
+}
+:root { --blob-a: 36%; --blob-b: 28%; --blob-c: 20%; --card-alpha: 55%; --card-rim: rgba(255, 255, 255, 0.95); }
+:root.dark { --blob-a: 46%; --blob-b: 36%; --blob-c: 24%; --card-alpha: 50%; --card-rim: rgba(255, 255, 255, 0.16); }
+@keyframes drift {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(3%, -2%, 0) rotate(6deg); }
+  100% { transform: translate3d(-2%, 3%, 0) rotate(-4deg); }
+}
+
+/* ---------------------------------------------------------------- depth system */
+@layer components {
+  /* a lifted sheet of frosted glass: card, table, panel, dialog */
+  .surface-3d {
+    position: relative;
+    background:
+      linear-gradient(160deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 45%),
+      color-mix(in oklab, var(--surface) var(--card-alpha), transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    backdrop-filter: saturate(180%) blur(24px);
+    border: 1px solid var(--hairline);
+    border-radius: 1.125rem;
+    box-shadow: var(--edge), var(--shadow-2);
+  }
+  /* specular rim: a bright edge at the top-left fading round the sheet, like light on glass */
+  .surface-3d::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+    background: linear-gradient(150deg, var(--card-rim), transparent 32%, transparent 68%, color-mix(in oklab, var(--card-rim) 45%, transparent));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+  }
+  /* frosted glass: bars, menus, dialogs */
+  .glass {
+    background: var(--glass);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+    border-color: var(--glass-border);
+  }
+
+  /* ---- glass buttons: a frosted body, a top sheen and a bright rim, all sharing .btn-glass ---- */
+  .btn-glass {
+    position: relative;
+    isolation: isolate;
+    -webkit-backdrop-filter: saturate(180%) blur(14px);
+    backdrop-filter: saturate(180%) blur(14px);
+  }
+  .btn-glass::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+    background: linear-gradient(170deg, var(--btn-rim, rgba(255, 255, 255, 0.7)), transparent 38%, transparent 70%, color-mix(in oklab, var(--btn-rim, rgba(255, 255, 255, 0.7)) 50%, transparent));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    transition: opacity 0.2s;
+  }
+  .btn-glass:hover { filter: brightness(1.06); }
+  .dark .btn-glass:hover { filter: brightness(1.18); }
+
+  /* ---- hover motion: the button lifts a pixel, a band of light sweeps across the glass and the
+     icon gives a small springy nudge. Lives in the components layer, so the press utilities on the
+     Button (active:translate-y-px, active:scale) still win while it is held down. */
+  .btn-glass:not(.btn-ghost):hover { translate: 0 -1px; }
+  .btn-glass::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.38) 50%, transparent 65%) no-repeat;
+    background-size: 250% 100%; background-position: 130% 0;
+    opacity: 0;
+  }
+  .btn-glass:not(.btn-ghost):hover::before { opacity: 1; background-position: -30% 0; transition: background-position 0.7s cubic-bezier(0.3, 0.7, 0.3, 1), opacity 0.2s; }
+  .dark .btn-glass::before { background-image: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.16) 50%, transparent 65%); }
+  .btn-glass svg:not(.animate-spin) { transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  .btn-glass:hover svg:not(.animate-spin) { transform: scale(1.12); }
+  .btn-ghost:hover svg:not(.animate-spin) { transform: scale(1.12) rotate(-8deg); }
+  .btn-glass:active svg:not(.animate-spin) { transform: scale(0.92); transition-duration: 0.1s; }
+  /* tinted glass in a colour (primary, danger): the main action of a screen */
+  .btn-tinted {
+    color: #fff;
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.06)),
+      color-mix(in oklab, var(--btn, var(--primary)) 88%, transparent); /* 88%: keeps white text above 4.5:1 */
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -1px 1px rgba(0, 0, 0, 0.1),
+      0 1px 2px color-mix(in oklab, var(--btn, var(--primary)) 35%, transparent),
+      0 8px 20px -6px color-mix(in oklab, var(--btn, var(--primary)) 60%, transparent);
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.15);
+    --btn-rim: rgba(255, 255, 255, 0.75);
+  }
+  .btn-tinted:hover {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 1px rgba(0, 0, 0, 0.1),
+      0 2px 4px color-mix(in oklab, var(--btn, var(--primary)) 35%, transparent),
+      0 12px 28px -6px color-mix(in oklab, var(--btn, var(--primary)) 75%, transparent);
+  }
+  .btn-tinted:active { box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.22); }
+  /* clear glass: everyday secondary buttons */
+  .btn-clear {
+    color: var(--text);
+    border: 1px solid var(--hairline);
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.1)),
+      color-mix(in oklab, var(--surface) 45%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 2px rgba(16, 24, 40, 0.06), 0 6px 14px -6px rgba(16, 24, 40, 0.16);
+    --btn-rim: rgba(255, 255, 255, 0.95);
+  }
+  .dark .btn-clear {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03)), color-mix(in oklab, var(--surface) 40%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 14px -6px rgba(0, 0, 0, 0.6);
+    --btn-rim: rgba(255, 255, 255, 0.22);
+  }
+  .btn-clear:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 4px rgba(16, 24, 40, 0.08), 0 10px 22px -8px rgba(16, 24, 40, 0.28); }
+  .dark .btn-clear:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 4px rgba(0, 0, 0, 0.45), 0 10px 22px -8px rgba(0, 0, 0, 0.75); }
+  .btn-clear:active, .dark .btn-clear:active { box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.12); }
+  /* soft glass: a light wash of the accent colour */
+  .btn-soft {
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.05)),
+      color-mix(in oklab, var(--primary) 14%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 1px 2px color-mix(in oklab, var(--primary) 18%, transparent);
+    --btn-rim: rgba(255, 255, 255, 0.85);
+  }
+  .dark .btn-soft {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02)), color-mix(in oklab, var(--primary) 26%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    --btn-rim: rgba(255, 255, 255, 0.18);
+  }
+  /* ghost: no glass until hovered, then a clear pane fades in */
+  .btn-ghost::after { opacity: 0; }
+  .btn-ghost:hover { background: color-mix(in oklab, var(--surface) 55%, transparent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 2px 8px -4px rgba(16, 24, 40, 0.2); filter: none; }
+  .dark .btn-ghost:hover { background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+  .btn-ghost:hover::after { opacity: 1; }
+
+  /* glossy iOS-style icon tile: gradient body, light top edge, soft drop shadow */
+  .icon-tile {
+    position: relative;
+    color: #fff;
+    background: linear-gradient(180deg, color-mix(in oklab, var(--tile) 78%, white) 0%, var(--tile) 55%, color-mix(in oklab, var(--tile) 82%, black) 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.12),
+      0 1px 2px color-mix(in oklab, var(--tile) 40%, transparent), 0 6px 14px -4px color-mix(in oklab, var(--tile) 55%, transparent);
+  }
+  .icon-tile::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0) 50%);
+  }
+  /* 3D tilt card: JS sets --rx/--ry/--mx/--my; a glare follows the pointer. At rest the card has no
+     transform at all (crisp text, no extra GPU layer); it eases back to flat when the pointer leaves. */
+  .tilt {
+    transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .tilt[data-active="true"] {
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    transform-style: preserve-3d;
+    will-change: transform;
+    transition-duration: 0.08s, 0.3s;
+    box-shadow: var(--edge), var(--shadow-3);
+  }
+  .tilt::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+    transition: opacity 0.3s;
+    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.35), transparent 45%);
+    mix-blend-mode: soft-light;
+  }
+  .dark .tilt::before { background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.1), transparent 45%); mix-blend-mode: normal; }
+  .tilt[data-active="true"]::before { opacity: 1; }
+  /* content floats above the card; only on small cards, where the slight enlargement cannot overflow */
+  .tilt-pop > * { transform: translateZ(24px); }
+}
+
+/* Tabs everywhere become an iOS segmented control (unlayered, so it wins over the pages' border utilities). */
+[role="tablist"] {
+  position: relative; isolation: isolate;
+  display: flex; width: fit-content; max-width: 100%; gap: 2px; padding: 3px;
+  border: 0 !important; border-radius: 0.75rem;
+  background: color-mix(in oklab, var(--text) 6%, transparent);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
+  overflow-x: auto; scrollbar-width: none;
+}
+.dark [role="tablist"] { background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4); }
+[role="tablist"] > [role="tab"] {
+  border: 0 !important; border-radius: 0.6rem; padding: 0.375rem 0.85rem; white-space: nowrap;
+  color: var(--muted); font-weight: 500; transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+}
+[role="tablist"] > [role="tab"]:hover { color: var(--text); }
+[role="tablist"] > [role="tab"][data-state="active"] {
+  background: var(--surface); color: var(--text) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 3px 8px -2px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.dark [role="tablist"] > [role="tab"][data-state="active"] {
+  background: #34353f; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* ---------------------------------------------------------------- sign-in page */
+/* soft colour orbs drifting behind the glass panel */
+.login-orb { filter: blur(56px); animation: orb-float 22s ease-in-out infinite alternate; }
+@keyframes orb-float {
+  0% { translate: 0 0; scale: 1; }
+  50% { translate: 6% -8%; scale: 1.08; }
+  100% { translate: -5% 6%; scale: 0.95; }
+}
+
+/* ---------------------------------------------------------------- table rows */
+/* Rows in any glass table: a tint washes in and an accent bar grows at the leading edge. Rows you can
+   open (DataTable onRowClick) also slide their first cell in, and darken a touch when pressed. */
+.surface-3d tbody > tr { transition: background-color 0.25s ease; }
+.surface-3d tbody > tr > td:first-child { transition: box-shadow 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.surface-3d tbody > tr:hover { background-color: color-mix(in oklab, var(--primary) 6%, transparent); }
+.dark .surface-3d tbody > tr:hover { background-color: color-mix(in oklab, var(--primary) 11%, transparent); }
+.surface-3d tbody > tr:hover > td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
+[dir="rtl"] .surface-3d tbody > tr:hover > td:first-child { box-shadow: inset -3px 0 0 var(--primary); }
+.row-lead { display: block; transition: translate 0.35s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.row-link:hover .row-lead { translate: 4px 0; }
+[dir="rtl"] .row-link:hover .row-lead { translate: -4px 0; }
+.surface-3d tbody > tr.row-link:active { background-color: color-mix(in oklab, var(--primary) 12%, transparent); transition-duration: 0.05s; }
+
+/* ---------------------------------------------------------------- gliding pills (lib/glide.ts) */
+/* The active tab / nav item is highlighted by one pill per container that slides between items.
+   Until the script has measured (or if it never runs) the items keep their own static highlight. */
+[data-glide] { position: relative; isolation: isolate; }
+[role="tablist"][data-glide-on]::before, [data-glide][data-glide-on]::before {
+  content: ""; position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none;
+  width: var(--gw); height: var(--gh); translate: var(--gx) var(--gy);
+  transition: translate 0.42s cubic-bezier(0.3, 1.3, 0.45, 1), width 0.32s cubic-bezier(0.3, 1.2, 0.45, 1), height 0.32s ease;
+}
+[role="tablist"][data-glide-on]::before {
+  border-radius: 0.6rem; background: var(--surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 3px 8px -2px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.dark [role="tablist"][data-glide-on]::before { background: #34353f; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+[role="tablist"][data-glide-on] > [role="tab"][data-state="active"],
+.dark [role="tablist"][data-glide-on] > [role="tab"][data-state="active"] { background: transparent; box-shadow: none; }
+[data-glide][data-glide-on]::before {
+  border-radius: 10px; background: var(--surface);
+  box-shadow: var(--edge), 0 1px 2px rgba(16, 24, 40, 0.08), 0 4px 10px -4px rgba(16, 24, 40, 0.15);
+}
+.dark [data-glide][data-glide-on]::before { background: var(--surface-2); }
+[data-glide]:not([data-glide-on]) [aria-current="page"] { background: var(--surface); box-shadow: var(--edge), 0 1px 2px rgba(16, 24, 40, 0.08); }
+.dark [data-glide]:not([data-glide-on]) [aria-current="page"] { background: var(--surface-2); }
+
+/* ---- sidebar hover: a faint pill slides from item to item under the pointer (lib/glide.ts) ---- */
+[data-glide]::after {
+  content: ""; position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none;
+  width: var(--hw, 0); height: var(--hh, 0); translate: var(--hx, 0) var(--hy, 0);
+  border-radius: 10px; background: color-mix(in oklab, var(--text) 6%, transparent);
+  opacity: 0; scale: 0.96; transition: opacity 0.18s ease, scale 0.18s ease;
+}
+.dark [data-glide]::after { background: rgba(255, 255, 255, 0.07); }
+[data-glide][data-hover-on]::after {
+  opacity: 1; scale: 1;
+  transition: opacity 0.18s ease, scale 0.25s cubic-bezier(0.3, 1.4, 0.5, 1),
+    translate 0.3s cubic-bezier(0.3, 1.15, 0.45, 1), width 0.25s ease, height 0.25s ease;
+}
+/* the label leans in a little; the active item stays still */
+.nav-item > span:last-child { transition: translate 0.3s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.nav-item:not([aria-current="page"]):hover > span:last-child { translate: 3px 0; }
+[dir="rtl"] .nav-item:not([aria-current="page"]):hover > span:last-child { translate: -3px 0; }
+.sidebar-collapse svg { transition: transform 0.3s, translate 0.3s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.sidebar-collapse:hover svg { translate: -2px 0; }
+[dir="rtl"] .sidebar-collapse:hover svg { translate: 2px 0; }
+
+/* nav icons give a small springy nod on hover */
+.nav-item .icon-tile { transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.nav-item:hover .icon-tile { transform: scale(1.1) rotate(-6deg); }
+.nav-item:active .icon-tile { transform: scale(0.94); transition-duration: 0.1s; }
+
+/* thin overlay-style scrollbars, like macOS / iOS */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--text) 18%, transparent) transparent; }
+
+/* transform only: Tailwind 4 centres dialogs with the separate `translate` property */
+@keyframes pop-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+/* `translate`, not `transform`: a held transform would freeze the 3D tilt on stat cards */
+@keyframes rise-in { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: none; } }
+@keyframes row-in { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: none; } }
+/* exits: Radix keeps a closing dialog / menu mounted until its animation ends */
+@keyframes pop-out { to { opacity: 0; transform: translateY(6px) scale(0.97); } }
+@keyframes fade-out { to { opacity: 0; } }
+.animate-pop { animation: pop-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.animate-fade { animation: fade-in 0.2s ease-out; }
+.animate-rise { animation: rise-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.animate-pop[data-state="closed"] { animation: pop-out 0.16s cubic-bezier(0.4, 0, 1, 1) forwards; }
+.animate-fade[data-state="closed"] { animation: fade-out 0.16s ease-in forwards; }
+/* menus grow out of the button that opened them */
+[data-radix-menu-content] { transform-origin: var(--radix-dropdown-menu-content-transform-origin); }
+
+/* ---- entrances: every card on a page rises in, one after another; table rows follow in a cascade.
+   Opacity is animated on the cards themselves, never on a wrapper: a fading ancestor would cut the
+   glass cards off from the colours behind them for the length of the fade. */
+main .surface-3d { animation: rise-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(min(var(--i, 0), 8) * 55ms); }
+main tbody > tr { animation: row-in 0.35s ease-out backwards; animation-delay: calc(120ms + var(--i, 0) * 28ms); }
+/* position among siblings drives the delay (rows past the 12th all arrive together) */
+main :is(.surface-3d, tbody > tr) { --i: 0; }
+main :is(.surface-3d, tbody > tr):nth-child(2) { --i: 1; }
+main :is(.surface-3d, tbody > tr):nth-child(3) { --i: 2; }
+main :is(.surface-3d, tbody > tr):nth-child(4) { --i: 3; }
+main :is(.surface-3d, tbody > tr):nth-child(5) { --i: 4; }
+main :is(.surface-3d, tbody > tr):nth-child(6) { --i: 5; }
+main :is(.surface-3d, tbody > tr):nth-child(7) { --i: 6; }
+main :is(.surface-3d, tbody > tr):nth-child(8) { --i: 7; }
+main :is(.surface-3d, tbody > tr):nth-child(9) { --i: 8; }
+main :is(.surface-3d, tbody > tr):nth-child(10) { --i: 9; }
+main :is(.surface-3d, tbody > tr):nth-child(11) { --i: 10; }
+main :is(.surface-3d, tbody > tr):nth-child(12) { --i: 11; }
+main tbody > tr:nth-child(n + 13) { --i: 12; }
+:root[lang="ur"] body { font-family: var(--font-urdu); }
+:root[lang="ur"] .num { font-family: var(--font-sans); }
+
+*:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+.tabular { font-variant-numeric: tabular-nums; }
+
+@keyframes shimmer { 100% { transform: translateX(100%); } }
+.skeleton { position: relative; overflow: hidden; background: var(--surface-2); border-radius: 0.5rem; }
+.skeleton::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--surface) 60%, transparent), transparent);
+  animation: shimmer 1.4s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  /* an infinite animation at 0.01ms would jitter, so the backdrop simply stands still */
+  body::before { animation: none !important; }
+  .nav-item:hover .icon-tile { transform: none; }
+  .btn-glass:hover, .btn-glass:not(.btn-ghost):hover { translate: none; }
+  .btn-glass::before { display: none; }
+  [data-glide]::after { display: none; }
+  .nav-item:not([aria-current="page"]):hover > span:last-child, .sidebar-collapse:hover svg { translate: none !important; }
+  .login-orb { animation: none !important; }
+  .row-link:hover .row-lead, [dir="rtl"] .row-link:hover .row-lead { translate: none; }
+  .btn-glass:hover svg:not(.animate-spin), .btn-ghost:hover svg:not(.animate-spin) { transform: none; }
+}
+
+/* People who ask the system for less transparency get solid sheets and bars. */
+@media (prefers-reduced-transparency: reduce) {
+  .surface-3d, .glass { background: var(--surface) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  body::before { display: none; }
+  .btn-glass { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .btn-tinted { background: var(--btn, var(--primary)) !important; }
+  .btn-clear, .btn-soft { background: var(--surface) !important; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+  body::before, .surface-3d::after { display: none; }
+  .surface-3d { background: white !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important; }
+}

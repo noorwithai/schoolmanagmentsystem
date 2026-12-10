@@ -1,0 +1,4 @@
+-r requirements.txt
+
+# building the Windows installer (scripts/build-installer.ps1)
+pyinstaller>=6.16
