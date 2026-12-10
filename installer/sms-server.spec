@@ -12,6 +12,7 @@ hidden = (
     collect_submodules("app")          # routers, models and services (alembic's env.py imports them by name)
     + collect_submodules("uvicorn")    # uvicorn picks its loop / protocol / lifespan modules at run time
     + collect_submodules("pg8000")
+    + collect_submodules("reportlab")  # barcodes, fonts and renderers are loaded by name at run time
     + ["argon2", "argon2._ffi", "_cffi_backend", "openpyxl", "email_validator", "multipart", "python_multipart"]
 )
 
