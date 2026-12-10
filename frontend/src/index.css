@@ -347,16 +347,39 @@ body::before {
 }
 /* the label leans in a little; the active item stays still */
 .nav-item > span:last-child { transition: translate 0.3s cubic-bezier(0.3, 1.5, 0.5, 1); }
-.nav-item:not([aria-current="page"]):hover > span:last-child { translate: 3px 0; }
-[dir="rtl"] .nav-item:not([aria-current="page"]):hover > span:last-child { translate: -3px 0; }
+.nav-item:not([aria-current="page"]):hover > span:last-child { translate: 6px 0; }
+[dir="rtl"] .nav-item:not([aria-current="page"]):hover > span:last-child { translate: -6px 0; }
+/* a soft light sweeps across the item once as the pointer arrives */
+.nav-item { position: relative; overflow: hidden; isolation: isolate; }
+.nav-item::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(100deg, transparent 30%, color-mix(in oklab, var(--tile, var(--primary)) 22%, transparent) 50%, transparent 70%);
+  translate: -110% 0; opacity: 0;
+}
+.nav-item:hover::after { animation: nav-sweep 0.7s cubic-bezier(0.3, 0.7, 0.3, 1) forwards; }
+[dir="rtl"] .nav-item:hover::after { animation-name: nav-sweep-rtl; }
+@keyframes nav-sweep { 0% { translate: -110% 0; opacity: 1; } 100% { translate: 110% 0; opacity: 0.2; } }
+@keyframes nav-sweep-rtl { 0% { translate: 110% 0; opacity: 1; } 100% { translate: -110% 0; opacity: 0.2; } }
 .sidebar-collapse svg { transition: transform 0.3s, translate 0.3s cubic-bezier(0.3, 1.5, 0.5, 1); }
 .sidebar-collapse:hover svg { translate: -2px 0; }
 [dir="rtl"] .sidebar-collapse:hover svg { translate: 2px 0; }
 
 /* nav icons give a small springy nod on hover */
-.nav-item .icon-tile { transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
-.nav-item:hover .icon-tile { transform: scale(1.1) rotate(-6deg); }
-.nav-item:active .icon-tile { transform: scale(0.94); transition-duration: 0.1s; }
+/* nav icons jump, wiggle and glow in their group colour on hover */
+.nav-item .icon-tile { transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1), box-shadow 0.3s ease; }
+.nav-item:hover .icon-tile {
+  transform: scale(1.15);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--tile) 22%, transparent), 0 6px 14px -4px color-mix(in oklab, var(--tile) 70%, transparent);
+}
+.nav-item:hover .icon-tile svg { animation: nav-icon-wiggle 0.6s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.nav-item:active .icon-tile { transform: scale(0.92); transition-duration: 0.1s; }
+@keyframes nav-icon-wiggle {
+  0% { transform: none; }
+  30% { transform: translateY(-2px) rotate(-14deg) scale(1.1); }
+  55% { transform: translateY(0) rotate(10deg); }
+  75% { transform: rotate(-5deg); }
+  100% { transform: none; }
+}
 
 /* thin overlay-style scrollbars, like macOS / iOS */
 * { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--text) 18%, transparent) transparent; }
@@ -417,6 +440,7 @@ main tbody > tr:nth-child(n + 13) { --i: 12; }
   /* an infinite animation at 0.01ms would jitter, so the backdrop simply stands still */
   body::before { animation: none !important; }
   .nav-item:hover .icon-tile { transform: none; }
+  .nav-item:hover .icon-tile svg, .nav-item:hover::after { animation: none !important; }
   .btn-glass:hover, .btn-glass:not(.btn-ghost):hover { translate: none; }
   .btn-glass::before { display: none; }
   [data-glide]::after { display: none; }
