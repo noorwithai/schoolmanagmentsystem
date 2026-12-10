@@ -5,11 +5,12 @@ timetables, homework, inspection, examinations, certificates, library, transport
 messaging and administration, with English/Urdu (RTL) interface. Runs fully offline on a school PC or
 local network; the school's data never leaves the premises unless you choose cloud backup.
 
-> **Status (0.7.1):** Phases 1–7 complete (admissions, attendance, fees, accounts, payroll & bonus,
+> **Status (0.7.2):** Phases 1–7 and 10 complete (admissions, attendance, fees, accounts, payroll & bonus,
 > exams & results, report cards, certificates, ID cards with QR verification, staff profiles and
 > leave, timetables with substitutions, homework & diary, inspection and monitoring sheets,
-> library, transport, inventory, and SMS / WhatsApp / email messaging). Parent and student portals
-> and the Windows installer are not built yet.
+> library, transport, inventory, and SMS / WhatsApp / email messaging), plus the Windows installer,
+> per-school and trial license keys, and daily automatic backups. Parent and student portals
+> (Phase 8) are not built yet; the installers are not code-signed until a certificate is bought.
 > See [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) for exactly what works.
 
 ## Stack
@@ -86,6 +87,13 @@ configured via `overrides` in `frontend/package.json`). Functionality is identic
 ## Selling to schools
 
 Build a Windows installer and issue per-school license keys: see [SELLING.md](SELLING.md).
+
+| Task | Command |
+|---|---|
+| Installer for one school (key built in) | `scripts\build-school-installer.ps1 -School "Name" -Years 1` |
+| 30-day trial installer for anyone | `scripts\build-school-installer.ps1 -TrialDays 30` |
+| Plain installer (updates) | `scripts\build-installer.ps1` |
+| Install on this PC without Setup.exe (admin) | `scripts\install-here.ps1` |
 
 ## Documentation
 - [PROJECT_REQUIREMENTS.md](PROJECT_REQUIREMENTS.md) — requirements and phase mapping

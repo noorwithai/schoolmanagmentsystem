@@ -1,6 +1,6 @@
 # Development Progress
 
-_Last updated: 2026-12-10 · version 0.7.1_
+_Last updated: 2026-12-10 · version 0.7.2_
 
 ## Phase status
 | Phase | Scope | Status |
@@ -14,7 +14,7 @@ _Last updated: 2026-12-10 · version 0.7.1_
 | 7 | Library, transport, inventory, communication | ✅ Done (library circulation & fines, transport with fees on vouchers, store inventory, message dispatcher for SMS / WhatsApp / email with outbox, broadcast and templates) |
 | 8 | Parent & student portals | ⏳ |
 | 9 | Security hardening, testing, performance | 🟡 core security in place |
-| 10 | Windows packaging, deployment, documentation | ⏳ (dev scripts exist) |
+| 10 | Windows packaging, deployment, documentation | ✅ Done (installer, license and trial keys, backups; code-signing certificate still to buy) |
 
 ## Working now (verified by automated tests and in the browser)
 - First-run setup wizard; sign-in with lockout/rate limiting; silent token refresh; change password.
@@ -275,11 +275,26 @@ _Last updated: 2026-12-10 · version 0.7.1_
 - Unknown `/api/...` addresses now return 404 instead of the app's HTML page. Found while testing
   the SMS gateway: a wrong gateway address on this server looked like a successful send.
 
+## Release 0.7.2 (2026-12-10)
+- **Fix:** installed copies of 0.7.1 stopped at start-up ("The school server is not running"): the
+  packaged program left out reportlab's barcode modules. All reportlab modules are now bundled, and the
+  packaged `sms-server.exe` itself was tested (starts, activates, completes setup, renders a PDF).
+  Replace every 0.7.1 installer you handed out with its 0.7.2 build.
+- Trial licenses (N days from first start on each PC, no grace), `-Months` keys.
+- Clearly visible hover/entrance animations: sidebar, cards, fields, badges, menus, tabs, checkboxes,
+  avatar and header icons, links, empty states, toasts (all off under reduced motion).
+- Tests: 114 passed on SQLite, 108 on PostgreSQL; frontend type check and tests pass.
+
 ## Pending tasks (next, in order)
 1. Phase 8: parent & student portals (children's attendance, fees, results, homework, diary,
    library loans and transport on one screen; fee voucher download).
-2. Backup & restore scripts (pg_dump/SQLite online backup, encryption, verification).
-3. Phase 10 (in progress): ✅ Windows installer (Inno Setup + PyInstaller, SQLite), license keys (Ed25519, per school, expiry + grace, campus limit), auto-start task, firewall rule, pre-upgrade backup, daily automatic backups with rotation + copy to USB/second disk, Backups page (back up now, download, upload, restore with automatic undo copy), restore-on-new-PC from the setup screen — see SELLING.md. ⏳ code-signing certificate, Electron shell, Docker Compose.
+2. Buy a code-signing certificate (Certum Standard Code Signing in the cloud is the cheapest fit for
+   Pakistan) and rebuild the installers signed, so Smart App Control lets them run. Signing is already
+   wired into the build (`installer/signing.json`).
+3. Phase 10 (done): ✅ Windows installer (Inno Setup + PyInstaller, SQLite), license keys (Ed25519, per school, expiry + grace, campus limit), auto-start task, firewall rule, pre-upgrade backup, daily automatic backups with rotation + copy to USB/second disk, Backups page (back up now, download, upload, restore with automatic undo copy), restore-on-new-PC from the setup screen, per-school installers with the key built in, 30-day trial
+   installer counting from installation (`-TrialDays`), `-Months` keys, `scripts/install-here.ps1` to install
+   from source on a PC where the unsigned installer is blocked — see SELLING.md. ⏳ Electron shell,
+   Docker Compose, online (hosted) deployment.
 4. WhatsApp approved-template messages; delivery reports from providers.
 5. Bank statement import/reconciliation; fill bonus scores from exam results.
 6. Complete Urdu translation of page bodies; Playwright end-to-end tests.
@@ -293,8 +308,6 @@ _Last updated: 2026-12-10 · version 0.7.1_
   the outbox (they can be exported to Excel and marked as sent). Delivery reports are not read back.
 - Board (BISE) result formats and roll-number import are not covered; results are school-internal.
 - Rate limiter is in-process; use a shared store if ever running multiple server processes.
-- The admin demo account is flagged "must change password"; its current password is not the one in
-  `data/demo_credentials.txt`.
 - Payroll statutory items (income tax slabs, EOBI/PESSI rates) are entered as fixed salary-structure
   deductions; there is no automatic tax calculator yet.
 - Parent/student accounts can sign in but see a "portal coming in Phase 8" page, so parent access to

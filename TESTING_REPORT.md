@@ -1,12 +1,13 @@
 # Testing Report
 
-_Run on 2026-12-09, Windows 11, Python 3.14.7, Node 24.19, PostgreSQL 17.12 and SQLite._
+_Latest run 2026-12-10 (release 0.7.2), Windows 11, Python 3.14.7, Node 24.19, PostgreSQL 17.12 and SQLite._
 
 ## Results
 | Suite | Command | Result |
 |---|---|---|
-| Backend on PostgreSQL 17 | `cd backend; .venv\Scripts\python.exe -m pytest -q` | **93 passed** |
-| Backend on SQLite | `$env:SMS_TEST_DB="sqlite"; …pytest -q` | **91 passed, 2 skipped** (the two concurrency tests need PostgreSQL row locks) |
+| Backend on PostgreSQL 17 | `cd backend; .venv\Scripts\python.exe -m pytest -q` | **108 passed, 8 skipped** (backup tests need SQLite) |
+| Backend on SQLite | `$env:SMS_TEST_DB="sqlite"; …pytest -q` | **114 passed, 2 skipped** (the two concurrency tests need PostgreSQL row locks) |
+| Packaged program (0.7.2) | run `build\pyinstaller\dist\sms-server\sms-server.exe` on an empty data folder | **pass**: starts, activates a key, completes setup, renders a PDF admission form |
 | Models vs migrations | `alembic check` on PostgreSQL | no differences |
 | SQLite → PostgreSQL copy | `python -m app.copy_sqlite_to_postgres` on the demo school | 4,149 rows / 39 tables, counts + ledger totals verified; ledger invariant holds for all 85 students; id sequences correct |
 | Frontend unit | `cd frontend; npm test` | **3 passed** |

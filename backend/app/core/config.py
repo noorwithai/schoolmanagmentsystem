@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Sunlight School Management System"
-    app_version: str = "0.7.1"
+    app_version: str = "0.7.2"
     environment: str = "development"  # development | production | test
 
     data_dir: Path = BACKEND_DIR / "data"
