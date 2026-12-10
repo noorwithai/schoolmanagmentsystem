@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { IssueCertificateDialog } from "@/components/documents/IssueCertificateDialog";
+import { ParentLogin } from "@/components/students/ParentLogin";
 import { StudentAcademicTab } from "@/components/students/StudentAcademicTab";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
@@ -147,7 +148,7 @@ export default function StudentProfilePage() {
                 <p className="font-medium">{g.full_name} <span className="text-xs text-muted">({g.relation})</span></p>
                 <p className="num text-muted">{g.phone}{g.whatsapp && ` · WA ${g.whatsapp}`}</p>
                 <p className="text-muted">{g.cnic ?? "CNIC not recorded"}{g.occupation && ` · ${g.occupation}`}</p>
-                {g.has_portal_account && <Badge tone="info" className="mt-1">Portal account</Badge>}
+                <ParentLogin guardianId={g.id} />
               </div>
             ))}
           </CardContent></Card>

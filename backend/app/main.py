@@ -28,6 +28,7 @@ from app.api.v1 import (
     library,
     license,
     payroll,
+    portal,
     setup,
     staff,
     students,
@@ -129,8 +130,9 @@ def create_app() -> FastAPI:
                             status_code=500)
 
     for r in (system, license, auth, backups, setup, students, attendance, fees, finance, payroll, exams, documents, dashboard,
-              admin, staff, timetable, homework, inspection, library, transport, inventory, communication):
+              admin, staff, timetable, homework, inspection, library, transport, inventory, communication, portal):
         app.include_router(r.router, prefix="/api/v1")
+    app.include_router(portal.accounts, prefix="/api/v1")
     app.include_router(documents.public, prefix="/api/v1")
     app.include_router(backups.public, prefix="/api/v1")
 

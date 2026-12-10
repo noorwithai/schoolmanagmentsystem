@@ -10,6 +10,7 @@ import LoginPage from "./pages/LoginPage";
 import SetupPage from "./pages/SetupPage";
 
 const Dashboard = lazy(() => import("./pages/DashboardPage"));
+const Portal = lazy(() => import("./pages/portal/PortalApp"));
 const Students = lazy(() => import("./pages/students/StudentsPage"));
 const StudentForm = lazy(() => import("./pages/students/StudentFormPage"));
 const StudentProfile = lazy(() => import("./pages/students/StudentProfilePage"));
@@ -107,12 +108,7 @@ export function App() {
     );
   }
   if (me.roles.every((r) => r === "parent" || r === "student")) {
-    return (
-      <Empty
-        title="Parent & student portal"
-        hint="The portal (attendance, results, fee status for your children) is scheduled for Phase 8 and is not available yet."
-      />
-    );
+    return <Suspense fallback={<FullLoader />}><Portal /></Suspense>;
   }
   return (
     <Suspense fallback={<FullLoader />}>
