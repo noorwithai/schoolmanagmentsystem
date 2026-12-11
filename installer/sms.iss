@@ -6,7 +6,8 @@
 ;     C:\ProgramData\SunlightSMS and is never touched by an upgrade or uninstall)
 ;   - registers "Sunlight SMS Server" to start with Windows (as SYSTEM, restarts itself if it stops)
 ;   - optionally opens the chosen port in Windows Firewall so other PCs on the network can connect
-;   - adds Start menu / desktop shortcuts that open the app in the browser
+;   - adds Start menu / desktop shortcuts that open the app in the browser, or, in the desktop
+;     edition (/DDesktop), as the desktop program "Sunlight SMS.exe" with a window of its own
 
 #define AppName "Sunlight School Management System"
 #define ShortName "Sunlight SMS"
@@ -22,6 +23,17 @@
 ;   /DOutputSuffix=-<name>    added to the file name
 #ifndef OutputSuffix
   #define OutputSuffix ""
+#endif
+; Desktop edition (build-installer.ps1 builds it too): same files, the shortcuts open the desktop
+; program instead of the browser.
+#ifdef Desktop
+  #define OpenExe "Sunlight SMS.exe"
+  #define OpenArg ""
+  #define Edition "Desktop-"
+#else
+  #define OpenExe "sms-server.exe"
+  #define OpenArg "--open"
+  #define Edition ""
 #endif
 
 [Setup]
@@ -39,7 +51,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputDir=output
-OutputBaseFilename=SunlightSMS-Setup-{#AppVersion}{#OutputSuffix}
+OutputBaseFilename=SunlightSMS-{#Edition}Setup-{#AppVersion}{#OutputSuffix}
 SetupIconFile=sms.ico
 UninstallDisplayIcon={app}\sms-server.exe
 UninstallDisplayName={#AppName}
@@ -70,16 +82,17 @@ Source: "{#LicenseFile}"; DestDir: "{commonappdata}\SunlightSMS"; DestName: "lic
 #endif
 
 [Icons]
-Name: "{group}\{#ShortName}"; Filename: "{app}\sms-server.exe"; Parameters: "--open"; IconFilename: "{app}\sms-server.exe"; Comment: "Open {#AppName}"
+Name: "{group}\{#ShortName}"; Filename: "{app}\{#OpenExe}"; Parameters: "{#OpenArg}"; IconFilename: "{app}\{#OpenExe}"; Comment: "Open {#AppName}"
 Name: "{group}\Uninstall {#ShortName}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#ShortName}"; Filename: "{app}\sms-server.exe"; Parameters: "--open"; IconFilename: "{app}\sms-server.exe"; Tasks: desktopicon
+Name: "{autodesktop}\{#ShortName}"; Filename: "{app}\{#OpenExe}"; Parameters: "{#OpenArg}"; IconFilename: "{app}\{#OpenExe}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\sms-server.exe"; Parameters: "--open"; Description: "Open {#ShortName} now"; Flags: postinstall nowait skipifsilent runasoriginaluser
+Filename: "{app}\{#OpenExe}"; Parameters: "{#OpenArg}"; Description: "Open {#ShortName} now"; Flags: postinstall nowait skipifsilent runasoriginaluser
 
 [UninstallRun]
 Filename: "{sys}\schtasks.exe"; Parameters: "/End /TN ""{#TaskName}"""; Flags: runhidden; RunOnceId: "StopTask"
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM sms-server.exe"; Flags: runhidden; RunOnceId: "KillServer"
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM ""Sunlight SMS.exe"""; Flags: runhidden; RunOnceId: "KillDesktop"
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""{#TaskName}"" /F"; Flags: runhidden; RunOnceId: "DeleteTask"
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#FirewallRule}"""; Flags: runhidden; RunOnceId: "DeleteFirewall"
 
@@ -166,6 +179,7 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   RunHidden(ExpandConstant('{sys}\schtasks.exe'), '/End /TN "{#TaskName}"');
   RunHidden(ExpandConstant('{sys}\taskkill.exe'), '/F /IM sms-server.exe');
+  RunHidden(ExpandConstant('{sys}\taskkill.exe'), '/F /IM "Sunlight SMS.exe"');
   Sleep(1000);
   Result := '';
 end;

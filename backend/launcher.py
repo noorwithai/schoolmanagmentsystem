@@ -2,6 +2,8 @@
 
     sms-server.exe            run the school server (Windows starts it at boot as a background task)
     sms-server.exe --open     open the app in the browser, waiting for the server if it is starting
+    Sunlight SMS.exe          the desktop app: the system in a window of its own, no browser involved
+                              (same as sms-server.exe --window)
 
 Everything a school owns lives in the data folder, by default C:\\ProgramData\\SunlightSMS:
   sms.db         the database (SQLite)
@@ -59,14 +61,56 @@ def message_box(text: str, error: bool = False) -> None:
         print(text)
 
 
-def open_app() -> int:
+def window_dir() -> Path:
+    """Per-user folder of the desktop app: its sign-in and settings, and its log."""
+    d = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "SunlightSMS" / "desktop"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def open_window(url: str) -> bool:
+    """The desktop app: a window of its own, drawn by Windows' built-in WebView2 engine (no browser).
+    Returns False if it cannot start, so the caller can fall back to the browser."""
+    try:
+        import webview
+        from webview.platforms import edgechromium
+    except Exception:
+        return False
+
+    # PDFs the app opens to view or print (vouchers, report cards...) are blob: URLs of this window.
+    # pywebview would send them to the browser, where they do not exist: let WebView2 show them in a
+    # window of its own instead. Other sites still open in the user's browser.
+    send_out = edgechromium.EdgeChrome.on_new_window_request
+
+    def on_new_window_request(self, sender, args):
+        uri = str(args.get_Uri())
+        if uri.startswith(("blob:", url)):
+            return  # not handled: WebView2 opens its own window, with its PDF viewer and print button
+        send_out(self, sender, args)
+
+    edgechromium.EdgeChrome.on_new_window_request = on_new_window_request
+    webview.settings["ALLOW_DOWNLOADS"] = True  # "Download" buttons ask where to save, like any program
+
+    webview.create_window(PRODUCT, url, width=1366, height=860, min_size=(900, 600), maximized=True,
+                          text_select=True)
+    # Not private: the sign-in is kept between uses, in the user's own folder.
+    webview.start(gui="edgechromium", private_mode=False, storage_path=str(window_dir() / "webview"))
+    return True
+
+
+def open_app(window: bool = False) -> int:
+    if window and (sys.stdout is None or sys.stderr is None):  # windowed build: no console
+        log = open(window_dir() / "desktop.log", "a", encoding="utf-8", buffering=1)  # noqa: SIM115
+        sys.stdout = sys.stdout or log
+        sys.stderr = sys.stderr or log
     data = data_dir()
     port = server_config(data)["port"] if data.exists() else DEFAULTS["port"]
     url = f"http://localhost:{port}"
     for _ in range(60):  # right after boot the server may still be starting
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/v1/system/health", timeout=2):
-                webbrowser.open(url)
+                if not (window and open_window(url)):
+                    webbrowser.open(url)
                 return 0
         except Exception:
             time.sleep(1)
@@ -133,8 +177,9 @@ def serve() -> int:
 
 
 if __name__ == "__main__":
-    if "--open" in sys.argv:
-        sys.exit(open_app())
+    desktop = Path(sys.executable).stem.lower().startswith("sunlight sms") or "--window" in sys.argv
+    if "--open" in sys.argv or desktop:
+        sys.exit(open_app(window=desktop))
     try:
         sys.exit(serve())
     except Exception:

@@ -26,7 +26,8 @@ a = Analysis(
     pathex=[str(BACKEND)],
     datas=datas,
     hiddenimports=hidden,
-    excludes=["pytest", "httpx", "tkinter", "app.seed", "app.copy_sqlite_to_postgres"],
+    excludes=["pytest", "httpx", "tkinter", "webview.platforms.android", "webview.platforms.cocoa",
+              "webview.platforms.gtk", "webview.platforms.qt", "app.seed", "app.copy_sqlite_to_postgres"],
     noarchive=False,
 )
 pyz = PYZ(a.pure)
@@ -40,4 +41,16 @@ exe = EXE(
     console=False,  # runs in the background; output goes to <data>\logs\console.log
     version=str(ROOT / "installer" / "version-info.txt"),
 )
-coll = COLLECT(exe, a.binaries, a.datas, name="sms-server")
+# The desktop app: the same program under the name "Sunlight SMS.exe", which opens the system in a
+# window of its own (launcher.py checks its own name). Shares the files above, so it adds almost nothing.
+desktop = EXE(
+    pyz,
+    a.scripts,
+    [],
+    exclude_binaries=True,
+    name="Sunlight SMS",
+    icon=str(ROOT / "installer" / "sms.ico"),
+    console=False,
+    version=str(ROOT / "installer" / "version-info.txt"),
+)
+coll = COLLECT(exe, desktop, a.binaries, a.datas, name="sms-server")

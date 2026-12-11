@@ -1,4 +1,6 @@
-# Build the school installer: installer\output\SunlightSMS-Setup-<version>.exe
+# Build the school installers:
+#   installer\output\SunlightSMS-Setup-<version>.exe           opens the app in the browser
+#   installer\output\SunlightSMS-Desktop-Setup-<version>.exe   opens the app in its own window
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\build-installer.ps1
 #
@@ -65,13 +67,16 @@ if ($sign) {
 }
 
 Write-Host "4/4 Installer (Inno Setup)" -ForegroundColor Cyan
-$isccArgs = @("/DAppVersion=$version") + (Get-IsccSignArgs)
-& $iscc @isccArgs (Join-Path $root "installer\sms.iss")
-if ($LASTEXITCODE) { throw "Inno Setup failed" }
+foreach ($edition in @("", "Desktop-")) {
+    $isccArgs = @("/DAppVersion=$version") + (Get-IsccSignArgs)
+    if ($edition) { $isccArgs += "/DDesktop" }
+    & $iscc @isccArgs (Join-Path $root "installer\sms.iss")
+    if ($LASTEXITCODE) { throw "Inno Setup failed" }
 
-$out = Get-ChildItem (Join-Path $root "installer\output\SunlightSMS-Setup-$version.exe")
-if ($sign) {
-    Assert-Signed $out.FullName
-    Write-Host ("Signed by: {0}" -f (Get-AuthenticodeSignature $out.FullName).SignerCertificate.Subject) -ForegroundColor Green
+    $out = Get-ChildItem (Join-Path $root "installer\output\SunlightSMS-${edition}Setup-$version.exe")
+    if ($sign) {
+        Assert-Signed $out.FullName
+        Write-Host ("Signed by: {0}" -f (Get-AuthenticodeSignature $out.FullName).SignerCertificate.Subject) -ForegroundColor Green
+    }
+    Write-Host ("Done: {0} ({1:N1} MB)" -f $out.FullName, ($out.Length / 1MB)) -ForegroundColor Green
 }
-Write-Host ("Done: {0} ({1:N1} MB)" -f $out.FullName, ($out.Length / 1MB)) -ForegroundColor Green
