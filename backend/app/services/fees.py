@@ -6,7 +6,7 @@ Invariant (tested): for every student
 from __future__ import annotations
 
 import calendar
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import HTTPException
@@ -189,6 +189,9 @@ def _amounts_for(db, student: Student, session_id: int, class_id: int,
     return sorted(out, key=lambda x: x[0].id)
 
 
+LATE_ISSUE_DAYS = 7  # due date given to vouchers issued after the school's due day
+
+
 def generate_invoices(db, *, campus_id: int, session: AcademicSession, period: str,
                       kind: str = "monthly", section_ids: list[int] | None = None,
                       student_ids: list[int] | None = None, fee_head_ids: list[int] | None = None,
@@ -200,6 +203,8 @@ def generate_invoices(db, *, campus_id: int, session: AcademicSession, period: s
     if due_date is None:
         due_day = min(profile.fee_due_day or 10, calendar.monthrange(year, month)[1])
         due_date = date(year, month, due_day)
+        if due_date < issue_date:  # made after the month's due day (say on the 20th): a week to pay
+            due_date = issue_date + timedelta(days=LATE_ISSUE_DAYS)
     if due_date < issue_date:
         raise HTTPException(422, "Due date cannot be before the issue date")
     stmt = (select(Student, Enrollment).join(Enrollment, Enrollment.student_id == Student.id)
