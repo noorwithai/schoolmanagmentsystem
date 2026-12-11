@@ -3,6 +3,8 @@
     python scripts/license-tool.py issue --school "Al-Noor Grammar School" --expires 2027-12-31
     python scripts/license-tool.py issue --school "City School" --years 1 --campuses 2
     python scripts/license-tool.py issue --school "City School" --months 1
+    python scripts/license-tool.py issue --school "City School" --months 1 --no-grace
+                                          (read-only after the end date, without the usual 7 days' grace)
     python scripts/license-tool.py issue --trial-days 30      (a trial: 30 days from installation, any PC)
     python scripts/license-tool.py check SMS1.xxxx.yyyy
     python scripts/license-tool.py list
@@ -110,8 +112,11 @@ def cmd_issue(a) -> None:
         "expires": expires.isoformat() if expires else None,
         "campuses": a.campuses or None,
         "trial_days": trial,
+        "grace": 0 if a.no_grace and not trial else None,
     }
     term = f"trial {trial} days" if trial else (expires.isoformat() if expires else "lifetime")
+    if payload["grace"] == 0:
+        term += " no grace"
     key = lic.encode({k: v for k, v in payload.items() if v is not None}, secret)
     lic.decode(key, ed25519.public_key(secret))  # sanity: the key reads back
     new = not LOG.exists()
@@ -124,7 +129,8 @@ def cmd_issue(a) -> None:
                     payload["campuses"] or "any", a.note or "", datetime.now().isoformat(timespec="seconds"), key])
     print(f"License {payload['id']} for {payload['school']}, "
           f"{f'trial: {trial} days from installation on each PC' if trial else 'lifetime' if not expires else 'valid until ' + expires.isoformat()}"
-          f"{'' if not a.campuses else f', {a.campuses} campus(es)'}\n")
+          f"{'' if not a.campuses else f', {a.campuses} campus(es)'}"
+          f"{', read-only from the day after (no grace period)' if payload['grace'] == 0 else ''}\n")
     print(key)
     if a.key_file:
         Path(a.key_file).parent.mkdir(parents=True, exist_ok=True)
@@ -142,7 +148,8 @@ def cmd_check(a) -> None:
               f"campuses {info.campuses or 'any'}")
         return
     state, days = lic.state_of(info)
-    print(f"{info.id}  {info.school}  ends {info.expires or 'never'}  campuses {info.campuses or 'any'}  "
+    print(f"{info.id}  {info.school}  ends {info.expires or 'never'}  grace {info.grace_days} days  "
+          f"campuses {info.campuses or 'any'}  "
           f"-> {state}{'' if days is None else f' ({days} days)'}")
 
 
@@ -168,6 +175,8 @@ def main() -> None:
     g.add_argument("--lifetime", action="store_true", help="never expires")
     g.add_argument("--trial-days", type=int, help="a trial: N days from when it is installed, on any PC")
     i.add_argument("--campuses", type=int, default=0, help="max campuses (default: any)")
+    i.add_argument("--no-grace", action="store_true",
+                   help=f"read-only right after the end date, without the usual {lic.GRACE_DAYS} days' grace")
     i.add_argument("--id", help="license number (default: next L<year>-NNNN)")
     i.add_argument("--note", help="private note for your records, e.g. invoice number")
     i.add_argument("--key-file", help="also save the key to this file (used by build-school-installer.ps1)")

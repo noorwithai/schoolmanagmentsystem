@@ -5,6 +5,8 @@
 #   ... -School "City School" -Years 2 -Campuses 2 -Note "invoice 114"
 #   ... -School "City School" -Lifetime
 #   ... -School "City School" -Months 1
+#   ... -School "City School" -Months 1 -NoGrace -Desktop
+#                                           (read-only right after the month; the desktop-app installer)
 #   ... -TrialDays 30                       (a trial for anyone: 30 days from installation on each PC)
 #   ... -School "City School" -Expires 2027-12-31
 #   ... -KeyFile C:\keys\renewal.txt        (use a key you already issued instead of a new one)
@@ -23,6 +25,8 @@ param(
     [int]$Campuses = 0,
     [string]$Note,
     [string]$KeyFile,
+    [switch]$NoGrace,  # read-only right after the end date, without the usual grace days
+    [switch]$Desktop,  # the desktop edition (Sunlight SMS.exe) instead of the browser one
     [switch]$Rebuild  # rebuild the program files first even if they look current
 )
 $ErrorActionPreference = "Stop"
@@ -84,6 +88,7 @@ if ($KeyFile) {
     elseif ($Expires) { $toolArgs += @("--expires", $Expires) }
     else { $toolArgs += @("--years", $Years) }
     if ($Campuses) { $toolArgs += @("--campuses", $Campuses) }
+    if ($NoGrace) { $toolArgs += "--no-grace" }
     if ($Note) { $toolArgs += @("--note", $Note) }
     & $py (Join-Path $PSScriptRoot "license-tool.py") @toolArgs
     if ($LASTEXITCODE) { throw "Issuing the key failed" }
@@ -105,7 +110,7 @@ state, _ = lic.state_of(i)
 if state == 'expired':
     sys.exit(f'KEY REJECTED: it ended on {i.expires}')
 print(i.id); print(i.school)
-print(f'{i.trial_days} days from installation (trial)' if i.trial_days else (f'until {i.expires}' if i.expires else 'lifetime'))
+print(f'{i.trial_days} days from installation (trial)' if i.trial_days else (f'until {i.expires}, then {i.grace_days} days grace' if i.expires else 'lifetime'))
 print(i.campuses or 'any'); print(i.trial_days or '')
 "@
 $code = $LASTEXITCODE
@@ -122,14 +127,16 @@ if (-not $slug) { $slug = $id }
 $shown = ($schoolName -replace '"', "") -replace "'", "''"  # for a Pascal string in sms.iss
 Write-Host "Building the installer for $schoolName ($id)" -ForegroundColor Cyan
 $isccArgs = @("/Q", "/DAppVersion=$version", "/DLicenseFile=$keyPath", "/DSchool=$shown", "/DOutputSuffix=-$slug") + (Get-IsccSignArgs)
+if ($Desktop) { $isccArgs += "/DDesktop" }
+$edition = if ($Desktop) { "Desktop-" } else { "" }
 & $iscc @isccArgs (Join-Path $root "installer\sms.iss")
 if ($LASTEXITCODE) { throw "Inno Setup failed" }
 
-$out = Get-Item (Join-Path $root "installer\output\SunlightSMS-Setup-$version-$slug.exe")
+$out = Get-Item (Join-Path $root "installer\output\SunlightSMS-${edition}Setup-$version-$slug.exe")
 if ($sign) { Assert-Signed $out.FullName }
 Write-Host ""
 Write-Host "Installer for $schoolName" -ForegroundColor Green
 Write-Host "  License $id, $until, campuses: $campusCount"
-if ($trial) { Write-Host "  A trial: give it to anyone. Each PC gets $trial days from its first start, then it stops." }
+if ($trial) { Write-Host "  A trial: give it to anyone. Each PC gets $trial days from its first start, then it turns read-only." }
 Write-Host ("  {0} ({1:N1} MB)" -f $out.FullName, ($out.Length / 1MB))
 if (-not $sign) { Write-Host "  Not signed: Windows will warn when the school runs it (see SELLING.md)." -ForegroundColor Yellow }

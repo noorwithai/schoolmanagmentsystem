@@ -8,10 +8,12 @@ license_public_key.py, so a key cannot be edited (say, to move its end date) or 
 Life of a license, by days past its end date:
   more than 30 days before the end  -> active
   30 days or fewer before the end   -> expiring  (works; a reminder is shown)
-  up to GRACE_DAYS after the end    -> grace     (works; a red warning is shown)
-  later                             -> expired   (sign-in and all data screens stop; the data is kept)
+  up to GRACE_DAYS after the end    -> grace     (works; a red warning is shown; a key may carry its own
+                                                 number of grace days, "grace": 0 for none)
+  later                             -> expired   (read-only: people can sign in, look and print, but
+                                                 nothing can be added, changed or deleted; the data is kept)
 Trial keys carry a number of days instead of an end date ("trial_days"): each PC gets that many days
-from the day the program first saw the key there, with no grace period. That first day (and the latest
+from the day the program first saw the key there, with no grace period, and then turn read-only too. That first day (and the latest
 day seen, so turning the clock back gains nothing) is kept in <data dir>/trial.json and, on installed
 copies, in the Windows registry, so deleting the data folder and reinstalling does not restart a trial.
 The key lives in <data dir>/license.key. A per-school installer drops its key in as
@@ -35,6 +37,7 @@ PREFIX = "SMS1"
 WARN_DAYS = 30
 GRACE_DAYS = 7
 USABLE = {"active", "expiring", "grace"}
+READ_ONLY = {"expired"}  # a genuine key that has ended: the data can still be seen, not changed
 TRIAL_WARN_DAYS = 7
 REGISTRY_KEY = r"SOFTWARE\SunlightSMS\Trials"
 
@@ -53,6 +56,13 @@ class LicenseInfo:
     campuses: int | None  # None = any number
     issued: date
     trial_days: int | None = None  # a trial: this many days from the first start on each PC
+    grace: int | None = None  # days of grace after the end; None = the standard GRACE_DAYS
+
+    @property
+    def grace_days(self) -> int:
+        if self.trial_days:
+            return 0
+        return GRACE_DAYS if self.grace is None else self.grace
 
 
 def _b64e(b: bytes) -> str:
@@ -100,6 +110,7 @@ def decode(key: str, public_key: bytes | None = None) -> LicenseInfo:
             campuses=int(p["campuses"]) if p.get("campuses") else None,
             issued=date.fromisoformat(p["issued"]),
             trial_days=int(p["trial_days"]) if p.get("trial_days") else None,
+            grace=int(p["grace"]) if p.get("grace") is not None else None,
         )
     except Exception:
         raise LicenseError("The license key could not be read.") from None
@@ -119,7 +130,7 @@ def state_of(info: LicenseInfo, today: date | None = None, trial_start: date | N
     if info.expires is None:
         return "active", None
     days = (info.expires - today).days
-    if days < -GRACE_DAYS:
+    if days < -info.grace_days:
         return "expired", days
     if days < 0:
         return "grace", days
@@ -244,7 +255,7 @@ def current(today: date | None = None) -> dict:
                 "expires": end.isoformat() if end else None,
                 "days_left": days,
                 "campuses": info.campuses,
-                "grace_days": 0 if info.trial_days else GRACE_DAYS,
+                "grace_days": info.grace_days,
                 "trial": bool(info.trial_days),
                 "trial_days": info.trial_days,
             }
@@ -253,7 +264,13 @@ def current(today: date | None = None) -> dict:
 
 
 def usable(today: date | None = None) -> bool:
+    """Work can be saved."""
     return not get_settings().license_required or current(today)["state"] in USABLE
+
+
+def readable(today: date | None = None) -> bool:
+    """The data can at least be looked at (an ended license is read-only, a missing one shows nothing)."""
+    return not get_settings().license_required or current(today)["state"] in USABLE | READ_ONLY
 
 
 def install(key: str) -> LicenseInfo:

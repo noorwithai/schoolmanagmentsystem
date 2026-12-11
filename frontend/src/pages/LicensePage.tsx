@@ -22,6 +22,8 @@ export type LicenseStatus = {
 };
 
 export const LICENSE_USABLE = new Set(["active", "expiring", "grace"]);
+/** An ended license leaves the system read-only: records can be looked at and printed, not changed. */
+export const LICENSE_READABLE = new Set([...LICENSE_USABLE, "expired"]);
 export const licenseQuery = {
   queryKey: ["license"],
   queryFn: () => fetch("/api/v1/license").then((r) => r.json() as Promise<LicenseStatus>),

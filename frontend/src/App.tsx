@@ -5,7 +5,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AppShell } from "./components/layout/AppShell";
 import { Empty } from "./components/ui/primitives";
 import { useAuth } from "./lib/auth";
-import { ActivateGate, LICENSE_USABLE, useLicense } from "./pages/LicensePage";
+import { ActivateGate, LICENSE_READABLE, useLicense } from "./pages/LicensePage";
 import LoginPage from "./pages/LoginPage";
 import SetupPage from "./pages/SetupPage";
 
@@ -74,7 +74,7 @@ export function App() {
   const loc = useLocation();
   const qc = useQueryClient();
   const license = useLicense();
-  const licensed = !!license.data && (!license.data.required || LICENSE_USABLE.has(license.data.state));
+  const licensed = !!license.data && (!license.data.required || LICENSE_READABLE.has(license.data.state));
   const setup = useQuery({
     queryKey: ["setup-status"],
     queryFn: () =>
@@ -95,8 +95,8 @@ export function App() {
   if (loc.pathname.startsWith("/verify/"))
     return <Suspense fallback={<FullLoader />}><Routes><Route path="/verify/:code" element={<Verify />} /></Routes></Suspense>;
   if (license.isLoading) return <FullLoader />;
-  // installed copies: nothing else works until a valid license key is entered
-  if (license.data?.required && !LICENSE_USABLE.has(license.data.state)) return <ActivateGate status={license.data} />;
+  // installed copies: nothing works until a valid license key is entered (an ended one is read-only)
+  if (license.data?.required && !LICENSE_READABLE.has(license.data.state)) return <ActivateGate status={license.data} />;
   if (loading || setup.isLoading) return <FullLoader />;
   if (setup.data && !setup.data.initialized) return <SetupPage />;
   if (!me) {

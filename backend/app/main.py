@@ -91,6 +91,11 @@ async def lifespan(_: FastAPI):
 
 # Reachable without a usable license: activation itself, and the health check the installer uses.
 LICENSE_FREE_PATHS = {"/api/v1/license", "/api/v1/system/health"}
+# With an ended license the system is read-only: looking and printing are allowed, and so are signing
+# in and out (POSTs that change nothing).
+READ_METHODS = {"GET", "HEAD", "OPTIONS"}
+READ_ONLY_FREE_PATHS = {"/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout",
+                        "/api/v1/auth/change-password", "/api/v1/exams/annual/report-cards"}
 
 
 def create_app() -> FastAPI:
@@ -105,13 +110,24 @@ def create_app() -> FastAPI:
         ip = request.client.host if request.client else "?"
         if request.url.path.startswith("/api/") and not api_limiter.hit(ip, 600, 60):
             return JSONResponse({"detail": "Too many requests"}, status_code=429)
-        if (s.license_required and request.url.path.startswith("/api/")
-                and request.url.path not in LICENSE_FREE_PATHS and not lic.usable()):
+        path = request.url.path
+        if (s.license_required and path.startswith("/api/") and path not in LICENSE_FREE_PATHS
+                and not lic.usable()):
             st = lic.current()
+            if lic.readable() and (request.method in READ_METHODS or path in READ_ONLY_FREE_PATHS):
+                return await _with_headers(request, call_next)
+            if lic.readable():
+                return JSONResponse({"detail": "The license has ended, so the system is read-only: you can look at "
+                                               "and print records, but not add or change anything. Enter a renewal "
+                                               "key to continue.", "code": "license_read_only",
+                                     "state": st["state"]}, status_code=402)
             msg = ("This copy has not been activated yet." if st["state"] == "missing"
                    else "The license has ended. Enter a renewal key to continue." if st["state"] == "expired"
                    else "The license key is not valid.")
             return JSONResponse({"detail": msg, "code": "license_required", "state": st["state"]}, status_code=402)
+        return await _with_headers(request, call_next)
+
+    async def _with_headers(request: Request, call_next):
         response = await call_next(request)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")

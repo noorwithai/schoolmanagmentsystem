@@ -14,8 +14,11 @@ SECRET = bytes(range(32))  # a test-only signing key; the real one lives with th
 PUBLIC = ed25519.public_key(SECRET)
 
 
-def make_key(expires: date | None = None, school: str = "Test School", campuses: int | None = None) -> str:
+def make_key(expires: date | None = None, school: str = "Test School", campuses: int | None = None,
+             grace: int | None = None) -> str:
     p = {"id": "T-0001", "school": school, "issued": date.today().isoformat()}
+    if grace is not None:
+        p["grace"] = grace
     if expires:
         p["expires"] = expires.isoformat()
     if campuses:
@@ -89,14 +92,45 @@ def test_replacing_a_working_license_needs_an_administrator(client, admin, licen
     assert r.status_code == 200 and r.json()["state"] == "active"
 
 
-def test_grace_then_lockout(client, admin, licensing):
-    lic.install(make_key(date.today() - timedelta(days=2)))
+def test_grace_then_read_only(client, admin, licensing):
+    lic.install(make_key(date.today() + timedelta(days=200)))
+    pw = "Ro" + os.urandom(5).hex() + "9"
+    r = client.post("/api/v1/users", headers=admin, json={
+        "username": "readonly_check", "full_name": "Read Only", "role_codes": ["principal"], "password": pw})
+    assert r.status_code == 201, r.text
+
+    (licensing / "license.key").write_text(make_key(date.today() - timedelta(days=2)), encoding="utf-8")
     assert client.get("/api/v1/license").json()["state"] == "grace"
     assert client.get("/api/v1/students", headers=admin).status_code == 200
-    # the period runs out while installed: work stops, but the data is untouched
+    # the period runs out while installed: the system turns read-only and the data is untouched
     (licensing / "license.key").write_text(make_key(date.today() - timedelta(days=30)), encoding="utf-8")
-    assert client.get("/api/v1/students", headers=admin).status_code == 402
     assert client.get("/api/v1/license").json()["state"] == "expired"
+    assert client.get("/api/v1/students", headers=admin).status_code == 200  # looking still works
+    r = client.post("/api/v1/classes", headers=admin, json={})
+    assert r.status_code == 402 and r.json()["code"] == "license_read_only"  # saving does not
+    assert client.delete("/api/v1/users/1", headers=admin).status_code == 402
+    # people can still sign in to look, and a renewal key can still be entered
+    client.post("/api/v1/auth/login", json={"username": "readonly_check", "password": pw}).raise_for_status()
+    r = client.post("/api/v1/license", json={"key": make_key(date.today() + timedelta(days=365))}, headers=admin)
+    assert r.status_code == 200 and r.json()["state"] == "active"
+    assert client.post("/api/v1/classes", headers=admin, json={}).status_code == 422  # saving is checked again
+
+
+def test_key_without_grace_turns_read_only_the_day_after_it_ends():
+    end = date(2027, 1, 11)
+    info = lic.decode(make_key(end, grace=0), PUBLIC)
+    assert info.grace_days == 0
+    assert lic.state_of(info, end)[0] == "expiring"  # still works on its last day
+    assert lic.state_of(info, end + timedelta(days=1))[0] == "expired"  # read-only the next day
+    standard = lic.decode(make_key(end), PUBLIC)
+    assert standard.grace_days == lic.GRACE_DAYS
+    assert lic.state_of(standard, end + timedelta(days=1))[0] == "grace"
+
+
+def test_unlicensed_copy_shows_nothing(client, admin, licensing):
+    (licensing / "license.key").write_text("SMS1.garbage.garbage-garbage", encoding="utf-8")
+    r = client.get("/api/v1/students", headers=admin)
+    assert r.status_code == 402 and r.json()["code"] == "license_required"
 
 
 def test_campus_limit(client, admin, licensing):

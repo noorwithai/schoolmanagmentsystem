@@ -182,6 +182,22 @@ function LicenseBanner({ canRenew }: { canRenew: boolean }) {
       </div>
     );
   }
+  if (data?.required && data.state === "expired") {
+    return (
+      <div role="alert" className="no-print flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-red-500/30 bg-red-500/12 px-4 py-2 text-sm text-red-700 sm:px-7 dark:text-red-300">
+        <KeyRound className="size-4 shrink-0" />
+        <span>
+          <b>Read-only.</b> The {data.trial ? "trial" : "license"} has ended: you can look at and print records, but nothing new is saved.{" "}
+          {canRenew ? "Enter a license key from your supplier to continue working." : "Please tell the administrator."}
+        </span>
+        {canRenew && (
+          <Link to="/license" className="ms-auto font-semibold underline-offset-4 hover:underline">
+            Enter license key
+          </Link>
+        )}
+      </div>
+    );
+  }
   if (!data?.required || (data.state !== "expiring" && data.state !== "grace") || data.days_left == null) return null;
   const grace = data.state === "grace";
   const stopIn = (data.grace_days ?? 7) + data.days_left;
@@ -196,7 +212,7 @@ function LicenseBanner({ canRenew }: { canRenew: boolean }) {
       <KeyRound className="size-4 shrink-0" />
       <span>
         {grace
-          ? `The license has ended. The system will stop working in ${stopIn} day${stopIn === 1 ? "" : "s"} unless it is renewed.`
+          ? `The license has ended. In ${stopIn} day${stopIn === 1 ? "" : "s"} the system becomes read-only (nothing new can be saved) unless it is renewed.`
           : data.days_left === 0
             ? "The license ends today."
             : `The license ends in ${data.days_left} day${data.days_left === 1 ? "" : "s"}.`}{" "}

@@ -99,7 +99,9 @@ export async function api<T = any>(path: string, opts: Opts = {}, retried = fals
       /* non-JSON error body */
     }
     // the server stopped work because the license is missing or ended: App shows the activation screen
-    if (res.status === 402 && data?.code === "license_required") window.dispatchEvent(new Event("sms:license-required"));
+    // (license_read_only: the license ended and only looking is allowed; the error says so)
+    if (res.status === 402 && (data?.code === "license_required" || data?.code === "license_read_only"))
+      window.dispatchEvent(new Event("sms:license-required"));
     throw new ApiError(res.status, formatError(data, res.status), data);
   }
   if (opts.raw) return res as unknown as T;
